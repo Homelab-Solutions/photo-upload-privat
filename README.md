@@ -4,7 +4,7 @@ Moderne, responsive Web-App zum Sammeln und Teilen von Gaeste-Fotos bei Feiern
 (Hochzeit, Geburtstag, Firmenevent, ...). Multi-Event-faehig, JSON-basiert
 (keine SQL-Datenbank), Docker-deploybar.
 
-![Galerie](docs/screenshots/05-galerie.png)
+![Galerie](docs/screenshots/01-galerie.png)
 
 ## Features
 
@@ -28,14 +28,14 @@ Moderne, responsive Web-App zum Sammeln und Teilen von Gaeste-Fotos bei Feiern
 
 | Ansicht | Beschreibung |
 |---|---|
-| ![Events](docs/screenshots/01-admin-events.png) | Admin-Übersicht der Events. |
-| ![Event mit QR-Code](docs/screenshots/02-admin-event-qr.png) | Event mit Gast-Link, QR-Code, Statistik und Einstellungen. |
-| ![Moderation](docs/screenshots/03-admin-moderation.png) | Moderation: Uploads nach Gast gruppiert, freigeben, ablehnen, löschen. |
-| ![Gast-Upload](docs/screenshots/04-gast-upload.png) | Upload-Seite für Gäste (Handy). |
-| ![Galerie](docs/screenshots/05-galerie.png) | Galerie mit Likes und Download (Desktop). |
-| ![Galerie mobil](docs/screenshots/06-galerie-mobil.png) | Galerie auf dem Handy. |
+| ![Galerie](docs/screenshots/01-galerie.png) | Galerie eines Events im Design „Elegante Hochzeit“: freigegebene Fotos mit Uploader-Namen, Likes, Auswahl und Download. |
+| ![Events](docs/screenshots/02-admin-events.png) | Admin-Übersicht: mehrere Events mit Design, Uploads, Freigaben, Gästen und Speicherbedarf. |
+| ![Event mit QR-Code](docs/screenshots/03-admin-event-qr.png) | Event bearbeiten: Gast-Link, QR-Code, Statistik, ZIP-Download, Sicherung und Einstellungen. |
+| ![Moderation](docs/screenshots/04-admin-moderation.png) | Moderation: Uploads nach Gast gruppiert, Filter nach Status, Freigeben, Ablehnen, Löschen. |
+| ![Gast-Ansichten mobil](docs/screenshots/05-gast-mobil.png) | Gast auf dem Handy: Event-Passwort, Auswahl „Hochladen“ oder „Galerie“, Upload-Seite. |
+| ![Galerie Geburtstag](docs/screenshots/06-galerie-geburtstag.png) | Galerie im Design „Fröhliche Geburtstagsparty“. |
 
-Die Screenshots zeigen eine eigens angelegte Demo-Instanz mit generierten Beispielbildern (keine echten Fotos oder Personen).
+Die Screenshots zeigen eine eigens angelegte Demo-Instanz mit erfundenen Events und Gästen. Die Bilder in den Galerien sind selbst erzeugte Grafiken (per Skript gezeichnet: Ballons, Torten, Lichterketten, Landschaften), keine Fotos und keine Personen. Fremde Logos kommen nicht vor.
 
 ## Bedienung
 
@@ -186,3 +186,8 @@ MIT-Lizenz, siehe die Datei `LICENSE` im Projekt.
 ## English summary
 
 EventSnap collects guest photos at events: share a QR code, guests upload from their phones, you moderate, everyone browses the gallery. JSON-based (no SQL database), runs with `docker compose up -d --build` (port 3005).
+
+## Container-Image und Unraid
+
+Image: `ghcr.io/homelab-solutions/photo-upload-privat`, Daten unter `/app/data`, Unraid-Vorlage: `templates/photo-upload-privat.xml`.
+`ADMIN_PASSWORD` ist beim ersten Start erforderlich, `BASE_URL` muss die Adresse für die Gäste sein.
