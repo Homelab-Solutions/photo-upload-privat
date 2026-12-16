@@ -19,7 +19,7 @@ Moderne, responsive Web-App zum Sammeln und Teilen von Gaeste-Fotos bei Feiern
 - Foto-/Video-Upload (Mehrfachauswahl, Drag&Drop, Fortschrittsbalken), serverseitige
   Komprimierung + Thumbnail-Erstellung (sharp)
 - Foto-Moderation gruppiert nach Gast, Freigeben/Ablehnen/Loeschen (einzeln oder in Bulk)
-- Gaeste-Galerie mit Like-Funktion, Einzel-/Mehrfach-/Gesamt-Download als ZIP
+- Gaeste-Galerie mit Like-Funktion (ein Like pro Gast, umschaltbar), Grossansicht mit Pfeil-/Wischnavigation, Einzel-/Mehrfach-/Gesamt-Download als ZIP
 - Anonymitaets-Schalter (Uploader-Namen anzeigen oder verbergen)
 - Upload- und Sichtbarkeits-Zeitfenster unabhaengig voneinander konfigurierbar
 - Optionales automatisches Backup pro Event (konfigurierbares Intervall)
@@ -161,6 +161,17 @@ Backups werden nicht automatisch geloescht/rotiert – bei Bedarf manuell im
 - Login-Endpunkte (Admin + Gast-Event-Passwort) sind rate-limitiert.
 - Gaeste-Namen werden vor Anzeige/Verwendung als Ordnername bereinigt.
 - Alle zustandsaendernden Formulare sind per Session-CSRF-Token geschuetzt.
+- Event-, Foto- und Gast-IDs aus der URL werden vor jeder Dateioperation geprueft
+  (UUID bzw. `[a-z0-9-]`), damit keine Pfade wie `..` in Dateizugriffe gelangen.
+- Fehlt `SESSION_SECRET` (oder ist ein Platzhalter), erzeugt die App einmalig ein
+  Zufallsgeheimnis unter `data/.session-secret` statt eines festen Standardwerts.
+- Admin-Login erneuert die Session-ID; Passwortversuche per Link (`?pwd=`) sind
+  begrenzt und werden zeitkonstant verglichen; Sicherheits-Header
+  (`nosniff`, `X-Frame-Options`, `Referrer-Policy`), Cookie `secure` automatisch bei HTTPS.
+- Bilder, die nicht verarbeitet werden koennen (z.B. HEIC ohne Decoder), werden mit
+  Hinweis abgelehnt statt unbrauchbar gespeichert. Das Upload-Formular bietet kein
+  HEIC an, damit iPhones automatisch JPG senden.
+- `GET /healthz` liefert `{"status":"ok"}` (Docker-HEALTHCHECK).
 
 ## Download
 

@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const express = require('express');
 const path = require('path');
 const fs = require('fs-extra');
@@ -6,7 +7,7 @@ const { v4: uuid } = require('uuid');
 
 const dataStore = require('../dataStore');
 const csrf = require('../middleware/csrf');
-const { requireGuestAuth, requireGuestName } = require('../middleware/auth');
+const { validateId, requireGuestAuth, requireGuestName } = require('../middleware/auth');
 const { loginLimiter } = require('../middleware/rateLimit');
 const { sanitizeDisplayName, makeGuestFolderName } = require('../utils/sanitize');
 const { classify } = require('../utils/fileType');
@@ -15,23 +16,57 @@ const { uploadWindowOpen, galleryVisible } = require('../utils/eventWindows');
 const { streamZip } = require('../utils/zip');
 const { MAX_UPLOAD_SIZE_IMAGE_MB, MAX_UPLOAD_SIZE_VIDEO_MB } = require('../config');
 
-const router = express.Router({ mergeParams: true });
+const { asyncSafe } = require('../utils/asyncSafe');
+const router = asyncSafe(express.Router({ mergeParams: true }));
 
 router.use(csrf.ensureToken);
 
+// Einfache Begrenzung fehlgeschlagener Passwortversuche per Link (GET ?pwd=)
+const guestPwdLimiter = (() => {
+  const fails = new Map();
+  const WINDOW = 15 * 60 * 1000;
+  const MAX = 20;
+  const recent = (key) => (fails.get(key) || []).filter((t) => Date.now() - t < WINDOW);
+  return {
+    isLimited: (req) => recent(`${req.ip}|${req.params.eventId}`).length >= MAX,
+    hit: (req) => {
+      const key = `${req.ip}|${req.params.eventId}`;
+      fails.set(key, [...recent(key), Date.now()]);
+      if (fails.size > 5000) fails.clear();
+    },
+  };
+})();
+
 router.use(async (req, res, next) => {
+  validateId(req, res, async () => {
+    try {
+      await loadEvent(req, res, next);
+    } catch (err) {
+      next(err);
+    }
+  }, req.params.eventId);
+});
+
+async function loadEvent(req, res, next) {
   const event = await dataStore.getEvent(req.params.eventId);
   if (!event) {
     return res.status(404).render('error', {
       title: 'Event nicht gefunden',
-      message: 'Dieser Link ist ungueltig oder das Event wurde entfernt.',
+      message: 'Dieser Link ist ungültig oder das Event wurde entfernt.',
     });
   }
   req.event = event;
   res.locals.event = event;
   res.locals.template = event.template;
   next();
-});
+}
+
+// Zeitkonstanter Passwortvergleich
+function passwordMatches(input, expected) {
+  const a = crypto.createHash('sha256').update(String(input || '')).digest();
+  const b = crypto.createHash('sha256').update(String(expected || '')).digest();
+  return !!input && crypto.timingSafeEqual(a, b);
+}
 
 function guestSessionOf(req) {
   req.session.events = req.session.events || {};
@@ -46,11 +81,15 @@ router.get('/', async (req, res) => {
   const pwd = req.query.pwd;
 
   if (pwd && !gs.authenticated) {
-    if (pwd === req.event.password) {
+    if (guestPwdLimiter.isLimited(req)) {
+      return res.status(429).render('guest/login', { error: 'Zu viele Versuche. Bitte später erneut versuchen.', prefillPwd: '' });
+    }
+    if (passwordMatches(pwd, req.event.password)) {
       gs.authenticated = true;
       return res.redirect(`/e/${req.event.id}`);
     }
-    return res.render('guest/login', { error: 'Falsches Passwort.', prefillPwd: pwd });
+    guestPwdLimiter.hit(req);
+    return res.render('guest/login', { error: 'Falsches Passwort.', prefillPwd: '' });
   }
 
   if (!gs.authenticated) {
@@ -65,7 +104,7 @@ router.get('/', async (req, res) => {
 router.post('/login', loginLimiter, csrf.verifyToken, (req, res) => {
   const gs = guestSessionOf(req);
   const { password } = req.body;
-  if (password && password === req.event.password) {
+  if (passwordMatches(password, req.event.password)) {
     gs.authenticated = true;
     return res.redirect(`/e/${req.event.id}`);
   }
@@ -138,9 +177,22 @@ router.get('/upload', requireGuestName, (req, res) => {
   });
 });
 
+// Entfernt bereits gespeicherte Upload-Dateien (bei abgelehnten Anfragen).
+async function discardUploadedFiles(req) {
+  await Promise.all((req.files || []).map((f) => fs.remove(f.path).catch(() => {})));
+}
+
 router.post(
   '/upload',
   requireGuestName,
+  // Zeitfenster vor dem Speichern pruefen, damit nichts auf die Platte gelangt
+  (req, res, next) => {
+    if (uploadWindowOpen(req.event)) return next();
+    return res.status(403).render('error', {
+      title: 'Upload nicht möglich',
+      message: 'Das Upload-Zeitfenster für dieses Event ist derzeit geschlossen.',
+    });
+  },
   (req, res, next) => {
     upload.array('photos', 30)(req, res, (err) => {
       if (err) {
@@ -154,14 +206,13 @@ router.post(
       next();
     });
   },
+  async (req, res, next) => {
+    const sent = req.body._csrf || req.headers['x-csrf-token'];
+    if (!sent || sent !== req.session.csrfToken) await discardUploadedFiles(req);
+    next();
+  },
   csrf.verifyToken,
   async (req, res) => {
-    if (!uploadWindowOpen(req.event)) {
-      return res.status(403).render('error', {
-        title: 'Upload nicht moeglich',
-        message: 'Das Upload-Zeitfenster fuer dieses Event ist derzeit geschlossen.',
-      });
-    }
 
     const gs = guestSessionOf(req);
     const paths = dataStore.paths(req.event.id);
@@ -175,7 +226,7 @@ router.post(
 
       if (file.size > maxBytes) {
         await fs.remove(file.path).catch(() => {});
-        errors.push(`${file.originalname}: zu gross (max. ${info.type === 'image' ? MAX_UPLOAD_SIZE_IMAGE_MB : MAX_UPLOAD_SIZE_VIDEO_MB} MB).`);
+        errors.push(`${file.originalname}: zu groß (max. ${info.type === 'image' ? MAX_UPLOAD_SIZE_IMAGE_MB : MAX_UPLOAD_SIZE_VIDEO_MB} MB).`);
         continue;
       }
 
@@ -195,9 +246,12 @@ router.post(
           storedFilename = jpgName;
           thumbFilename = thumbName;
         } catch (err) {
-          console.error('Bildverarbeitung fehlgeschlagen, speichere Original unbearbeitet:', err.message);
-          storedFilename = path.basename(file.path);
-          thumbFilename = null;
+          // Nicht verarbeitbare Bilder (z.B. HEIC-Varianten ohne Decoder) wuerden
+          // in der Galerie nicht angezeigt: lieber klar ablehnen.
+          console.error('Bildverarbeitung fehlgeschlagen:', err.message);
+          await fs.remove(file.path).catch(() => {});
+          errors.push(`${file.originalname}: Bild konnte nicht verarbeitet werden (bitte als JPG oder PNG hochladen).`);
+          continue;
         }
       }
 
@@ -236,7 +290,7 @@ router.get('/gallery', requireGuestName, async (req, res) => {
   const win = req.event.visibilityWindow || {};
   if (win.start && now < new Date(win.start)) {
     return res.render('guest/gallery-closed', {
-      message: 'Die Galerie ist noch nicht freigeschaltet. Bitte spaeter erneut vorbeischauen.',
+      message: 'Die Galerie ist noch nicht freigeschaltet. Bitte später erneut vorbeischauen.',
     });
   }
   if (win.end && now > new Date(win.end)) {
@@ -251,8 +305,9 @@ router.get('/gallery', requireGuestName, async (req, res) => {
     photos = shuffle(photos);
   }
 
+  const me = guestSessionOf(req).guestFolder;
   res.render('guest/gallery', {
-    photos,
+    photos: photos.map((p) => ({ ...p, liked: (p.likedBy || []).includes(me) })),
     showNames: req.event.showUploaderNames,
   });
 });
@@ -262,8 +317,9 @@ router.post('/photos/:photoId/like', requireGuestName, csrf.verifyToken, async (
   if (!photo || photo.status !== 'approved') {
     return res.status(404).json({ error: 'Foto nicht gefunden.' });
   }
-  const updated = await dataStore.likePhoto(req.event.id, req.params.photoId);
-  res.json({ likes: updated.likes });
+  const gs = guestSessionOf(req);
+  const result = await dataStore.toggleLike(req.event.id, req.params.photoId, gs.guestFolder);
+  res.json(result);
 });
 
 // ---------- Medien ausliefern ----------
@@ -273,6 +329,8 @@ router.get('/media/:photoId/:variant(thumb|original)', requireGuestName, async (
   if (!photo || photo.status !== 'approved') return res.status(404).end();
 
   const paths = dataStore.paths(req.event.id);
+  // Dateinamen enthalten eine UUID und aendern sich nie: privat cachen
+  res.setHeader('Cache-Control', 'private, max-age=86400');
   if (req.params.variant === 'thumb' && photo.thumbFilename) {
     return res.sendFile(path.join(paths.thumbsDir(photo.guestFolder), photo.thumbFilename));
   }
@@ -303,10 +361,12 @@ function uniqueArcNames(photos) {
 }
 
 router.post('/download-zip', requireGuestName, csrf.verifyToken, async (req, res) => {
-  const ids = Array.isArray(req.body.photoIds) ? req.body.photoIds : [];
+  // Formular-Post liefert bei genau einer Auswahl einen String, JSON ein Array
+  const raw = req.body.photoIds;
+  const ids = (Array.isArray(raw) ? raw : [raw]).filter((v) => typeof v === 'string');
   const approved = await dataStore.getPhotosByEvent(req.event.id, { status: 'approved' });
   const selected = approved.filter((p) => ids.includes(p.id));
-  if (!selected.length) return res.status(400).send('Keine gueltigen Fotos ausgewaehlt.');
+  if (!selected.length) return res.status(400).send('Keine gültigen Fotos ausgewählt.');
 
   const paths = dataStore.paths(req.event.id);
   const files = uniqueArcNames(selected).map(({ photo, arcName }) => ({

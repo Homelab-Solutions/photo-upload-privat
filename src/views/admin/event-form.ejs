@@ -10,7 +10,7 @@ function toLocalInput(iso) {
 <nav class="navbar">
   <div class="container">
     <a class="brand" href="/admin" style="color:inherit;">EventSnap Admin</a>
-    <a href="/admin" class="btn btn-secondary btn-sm">Zur Uebersicht</a>
+    <a href="/admin" class="btn btn-secondary btn-sm">Zur Übersicht</a>
   </div>
 </nav>
 
@@ -22,15 +22,16 @@ function toLocalInput(iso) {
       <div class="row-between">
         <div>
           <strong>Gast-Zugang</strong>
-          <p class="text-muted text-sm mt-0" style="word-break:break-all;"><%= guestUrl %></p>
+          <p class="text-muted text-sm mt-0" style="word-break:break-all;" id="guest-url"><%= guestUrl %></p>
+          <button type="button" class="btn btn-secondary btn-sm" id="copy-link" data-url="<%= guestUrl %>">Link kopieren</button>
         </div>
-        <img src="<%= qr %>" alt="QR-Code" style="width:130px;height:130px;">
+        <div class="stack" style="align-items:center;gap:6px;"><img src="<%= qr %>" alt="QR-Code zum Gast-Zugang" style="width:150px;height:150px;"><a class="btn btn-outline btn-sm" href="<%= qr %>" download="eventsnap-qr.png">QR-Code speichern</a></div>
       </div>
       <div class="stats row text-sm">
         <span><strong><%= stats.totalUploads %></strong> Uploads</span>
         <span><strong><%= stats.approved %></strong> freigegeben</span>
-        <span><strong><%= stats.pending %></strong> zu pruefen</span>
-        <span><strong><%= stats.guestCount %></strong> Gaeste</span>
+        <span><strong><%= stats.pending %></strong> zu prüfen</span>
+        <span><strong><%= stats.guestCount %></strong> Gäste</span>
         <span><strong><%= (stats.totalBytes / (1024*1024)).toFixed(1) %> MB</strong></span>
       </div>
       <div class="row">
@@ -62,7 +63,7 @@ function toLocalInput(iso) {
     </div>
 
     <div class="field">
-      <label for="password">Einmalpasswort fuer Gaeste</label>
+      <label for="password">Einmalpasswort für Gäste</label>
       <input type="text" id="password" name="password" value="<%= event.password %>" required maxlength="60">
       <span class="hint">Wird zusammen mit der Event-URL im QR-Code kodiert.</span>
     </div>
@@ -89,11 +90,11 @@ function toLocalInput(iso) {
         <input type="datetime-local" id="visibilityEnd" name="visibilityEnd" value="<%= toLocalInput(event.visibilityWindow && event.visibilityWindow.end) %>">
       </div>
     </div>
-    <p class="hint mt-0">Nach Ablauf sehen Gaeste einen Hinweis, das Event bleibt fuer dich als Admin voll zugaenglich.</p>
+    <p class="hint mt-0">Nach Ablauf sehen Gäste einen Hinweis, das Event bleibt für dich als Admin voll zugänglich.</p>
 
     <div class="checkbox-row">
       <input type="checkbox" id="showUploaderNames" name="showUploaderNames" <%= event.showUploaderNames ? 'checked' : '' %>>
-      <label for="showUploaderNames" style="font-weight:400;">Uploader-Namen fuer andere Gaeste sichtbar</label>
+      <label for="showUploaderNames" style="font-weight:400;">Uploader-Namen für andere Gäste sichtbar</label>
     </div>
 
     <div class="checkbox-row">
@@ -116,10 +117,11 @@ function toLocalInput(iso) {
   </form>
 
   <% if (mode === 'edit') { %>
-    <form method="POST" action="/admin/events/<%= event.id %>/delete" class="mt-2" onsubmit="return confirm('Event inkl. aller Fotos wirklich unwiderruflich loeschen?');">
+    <form method="POST" action="/admin/events/<%= event.id %>/delete" class="mt-2" data-confirm="Event inkl. aller Fotos wirklich unwiderruflich löschen?">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <button type="submit" class="btn btn-danger">Event loeschen</button>
+      <button type="submit" class="btn btn-danger">Event löschen</button>
     </form>
   <% } %>
 </div>
+<script src="/js/admin.js"></script>
 <%- include('../partials/foot') %>

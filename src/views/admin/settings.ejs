@@ -2,7 +2,7 @@
 <nav class="navbar">
   <div class="container">
     <a class="brand" href="/admin" style="color:inherit;">EventSnap Admin</a>
-    <a href="/admin" class="btn btn-secondary btn-sm">Zur Uebersicht</a>
+    <a href="/admin" class="btn btn-secondary btn-sm">Zur Übersicht</a>
   </div>
 </nav>
 
@@ -26,12 +26,12 @@
   </div>
 
   <div class="card mt-2 stack">
-    <h2 class="mt-0" style="font-size:1.1rem;">Admin-Passwort aendern</h2>
+    <h2 class="mt-0" style="font-size:1.1rem;">Admin-Passwort ändern</h2>
     <% if (passwordError) { %>
       <div class="alert alert-error"><%= passwordError %></div>
     <% } %>
     <% if (passwordSuccess) { %>
-      <div class="alert alert-success">Passwort erfolgreich geaendert. Die Aenderung ist sofort aktiv, kein Neustart noetig.</div>
+      <div class="alert alert-success">Passwort erfolgreich geändert. Die Änderung ist sofort aktiv, kein Neustart nötig.</div>
     <% } %>
     <form method="POST" action="/admin/einstellungen/passwort" class="stack">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -48,7 +48,7 @@
         <label for="newPasswordRepeat">Neues Passwort wiederholen</label>
         <input type="password" id="newPasswordRepeat" name="newPasswordRepeat" required minlength="8" autocomplete="new-password">
       </div>
-      <button type="submit" class="btn btn-primary">Passwort aendern</button>
+      <button type="submit" class="btn btn-primary">Passwort ändern</button>
     </form>
   </div>
 </div>
@@ -57,8 +57,8 @@
 <div class="modal-backdrop open" id="restart-modal">
   <div class="modal-box">
     <h3 class="mt-0">Neustart erforderlich</h3>
-    <p class="mb-0">Diese Aenderung erfordert einen manuellen Neustart des Containers
-      (z.B. <code>docker compose restart</code>), damit die neue Domain fuer QR-Codes
+    <p class="mb-0">Diese Änderung erfordert einen manuellen Neustart des Containers
+      (z.B. <code>docker compose restart</code>), damit die neue Domain für QR-Codes
       wirksam wird.</p>
     <button type="button" class="btn btn-primary mt-2" onclick="document.getElementById('restart-modal').classList.remove('open')">Verstanden</button>
   </div>

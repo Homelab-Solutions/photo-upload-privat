@@ -2,11 +2,11 @@
 body.tpl-vibrant-birthday {
   --color-bg: #fef6ff;
   --color-surface: #ffffff;
-  --color-primary: #ff5da2;
-  --color-primary-contrast: #ffffff;
+  --color-primary: #c42a78;
+  --color-primary-contrast: #2a1238;
   --color-secondary: #6c5ce7;
   --color-text: #2c2140;
-  --color-text-muted: #7a6f96;
+  --color-text-muted: #6a5f86;
   --color-border: #f0e0f5;
   --font-heading: 'Poppins', 'Segoe UI', system-ui, sans-serif;
   --font-body: 'Segoe UI', system-ui, sans-serif;

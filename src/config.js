@@ -1,7 +1,28 @@
 const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
 require('dotenv').config();
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
+
+// Session-Geheimnis: aus der Umgebung, sonst ein einmalig erzeugter Zufallswert
+// unter data/ (nie ein fester Standardwert im Code).
+function resolveSessionSecret() {
+  const fromEnv = process.env.SESSION_SECRET;
+  if (fromEnv && fromEnv.length >= 16 && !/^change-me|insecure-dev/.test(fromEnv)) return fromEnv;
+  const file = path.join(DATA_DIR, '.session-secret');
+  try {
+    const existing = fs.readFileSync(file, 'utf8').trim();
+    if (existing.length >= 32) return existing;
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  const generated = crypto.randomBytes(32).toString('hex');
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(file, `${generated}\n`, { mode: 0o600 });
+  console.warn('SESSION_SECRET fehlt oder ist ein Platzhalter: verwende zufaelliges Geheimnis aus data/.session-secret.');
+  return generated;
+}
 
 module.exports = {
   DATA_DIR,
@@ -14,7 +35,7 @@ module.exports = {
   // Nur fuer die Erstmigration relevant, siehe adminAuth.js: Danach lebt das
   // gehashte Passwort in data/admin-config.json und dieser Wert wird ignoriert.
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || null,
-  SESSION_SECRET: process.env.SESSION_SECRET || 'insecure-dev-secret-change-me',
+  SESSION_SECRET: resolveSessionSecret(),
   BASE_URL: process.env.BASE_URL || `http://localhost:${process.env.PORT || 3005}`,
   TRUST_PROXY: process.env.TRUST_PROXY === 'true',
 

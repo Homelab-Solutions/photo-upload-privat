@@ -11,7 +11,7 @@ const path = require('path');
 const fs = require('fs-extra');
 const { v4: uuid } = require('uuid');
 const { EVENTS_DIR, BACKUPS_DIR, ADMIN_CONFIG_PATH, ENV_PATH } = require('./config');
-const { readJson, updateJson } = require('./utils/jsonFile');
+const { readJson, updateJson, invalidate } = require('./utils/jsonFile');
 
 function eventDir(eventId) {
   return path.join(EVENTS_DIR, eventId);
@@ -127,6 +127,7 @@ async function updateEvent(eventId, patch) {
 
 async function deleteEvent(eventId) {
   await fs.remove(eventDir(eventId));
+  invalidate(eventDir(eventId));
 }
 
 // ---------- Fotos / Metadaten ----------
@@ -167,18 +168,22 @@ async function updatePhotosStatusBulk(eventId, photoIds, status) {
   );
 }
 
-async function likePhoto(eventId, photoId) {
-  let updated = null;
+// Like pro Gast ein-/ausschalten (likedBy enthaelt den Gast-Ordnernamen).
+// Rueckgabe: { likes, liked } oder null, wenn das Foto nicht existiert.
+async function toggleLike(eventId, photoId, guestKey) {
+  let result = null;
   await updateJson(metadataPath(eventId), [], (list) =>
     list.map((p) => {
-      if (p.id === photoId) {
-        updated = { ...p, likes: (p.likes || 0) + 1 };
-        return updated;
-      }
-      return p;
+      if (p.id !== photoId) return p;
+      const likedBy = new Set(p.likedBy || []);
+      const liked = !likedBy.has(guestKey);
+      if (liked) likedBy.add(guestKey);
+      else likedBy.delete(guestKey);
+      result = { likes: likedBy.size, liked };
+      return { ...p, likedBy: Array.from(likedBy), likes: likedBy.size };
     })
   );
-  return updated;
+  return result;
 }
 
 async function deletePhoto(eventId, photoId) {
@@ -268,7 +273,7 @@ module.exports = {
   addPhoto,
   updatePhotoStatus,
   updatePhotosStatusBulk,
-  likePhoto,
+  toggleLike,
   deletePhoto,
   deletePhotosBulk,
   getPhotosByEvent,

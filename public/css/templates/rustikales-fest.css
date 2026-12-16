@@ -6,7 +6,7 @@ body.tpl-rustikales-fest {
   --color-primary-contrast: #ffffff;
   --color-secondary: #d98e2b;
   --color-text: #3f2415;
-  --color-text-muted: #8a6a54;
+  --color-text-muted: #77594a;
   --color-border: #eeddc4;
   --font-heading: 'Georgia', 'Times New Roman', serif;
   --font-body: 'Segoe UI', system-ui, sans-serif;
@@ -19,7 +19,7 @@ body.tpl-rustikales-fest {
     radial-gradient(circle at 92% 96%, rgba(217, 142, 43, 0.16), transparent 45%);
   background-attachment: fixed;
 }
-body.tpl-rustikales-fest .btn-primary { background: linear-gradient(135deg, #b23a1f, #d98e2b); }
+body.tpl-rustikales-fest .btn-primary { background: linear-gradient(135deg, #b23a1f, #99591a); }
 body.tpl-rustikales-fest .card, body.tpl-rustikales-fest .big-choice, body.tpl-rustikales-fest .photo-tile {
   border-radius: var(--radius);
 }

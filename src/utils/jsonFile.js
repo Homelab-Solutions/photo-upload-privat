@@ -17,9 +17,18 @@ function enqueue(filePath, task) {
   return next;
 }
 
+// Lese-Cache: Alle Schreibzugriffe laufen in diesem Prozess ueber
+// writeJsonAtomic und aktualisieren den Cache; so muss z.B. jede Thumbnail-
+// Auslieferung nicht die komplette metadata.json neu einlesen und parsen.
+// Gelesen wird immer eine Kopie, damit Aufrufer den Cache nicht veraendern.
+const cache = new Map();
+
 async function readJson(filePath, defaultValue) {
+  if (cache.has(filePath)) return structuredClone(cache.get(filePath));
   try {
-    return await fs.readJson(filePath);
+    const data = await fs.readJson(filePath);
+    cache.set(filePath, data);
+    return structuredClone(data);
   } catch (err) {
     if (err.code === 'ENOENT') return defaultValue;
     throw err;
@@ -31,6 +40,14 @@ async function writeJsonAtomic(filePath, data) {
   const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
   await fs.writeJson(tmpPath, data, { spaces: 2 });
   await fs.move(tmpPath, filePath, { overwrite: true });
+  cache.set(filePath, structuredClone(data));
+}
+
+// Verwirft Cache-Eintraege (z.B. nach dem Loeschen eines Event-Ordners).
+function invalidate(prefix) {
+  for (const key of cache.keys()) {
+    if (key.startsWith(prefix)) cache.delete(key);
+  }
 }
 
 // Fuehrt lesen+modifizieren+schreiben serialisiert pro Datei aus.
@@ -44,4 +61,4 @@ function updateJson(filePath, defaultValue, mutator) {
   });
 }
 
-module.exports = { readJson, writeJsonAtomic, updateJson };
+module.exports = { readJson, writeJsonAtomic, updateJson, invalidate };

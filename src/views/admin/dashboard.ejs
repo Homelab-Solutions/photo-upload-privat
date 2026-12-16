@@ -30,11 +30,11 @@
             <strong><%= e.name %></strong>
             <% if (e.archived) { %><span class="badge badge-rejected">Archiviert</span><% } %>
           </div>
-          <span class="text-muted text-sm">Template: <%= e.template %></span>
+          <span class="text-muted text-sm">Design: <%= templateLabel(e.template) %></span>
           <div class="stats">
             <span><strong><%= s.totalUploads %></strong> Uploads</span>
             <span><strong><%= s.approved %></strong> freigegeben</span>
-            <span><strong><%= s.guestCount %></strong> Gaeste</span>
+            <span><strong><%= s.guestCount %></strong> Gäste</span>
             <span><strong><%= (s.totalBytes / (1024*1024)).toFixed(1) %> MB</strong></span>
           </div>
           <div class="row mt-1">
@@ -46,4 +46,5 @@
     </div>
   <% } %>
 </div>
+<script src="/js/admin.js"></script>
 <%- include('../partials/foot') %>
