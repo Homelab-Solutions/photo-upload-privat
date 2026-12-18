@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0 - 2026-12-18
+
+- Neu: Zwei-Faktor-Anmeldung (2FA) für den Admin-Zugang mit Authenticator-App (TOTP), QR-Code und einmaligen Wiederherstellungscodes. Notfall-Zurücksetzen: `node src/werkzeuge/2fa-zuruecksetzen.js` im Container.
+
 ## 1.0.2 - 2026-12-18
 
 - Sicherheit: veraltete Abhängigkeiten aktualisiert, AES-GCM-Entschlüsselung mit fester Tag-Länge.

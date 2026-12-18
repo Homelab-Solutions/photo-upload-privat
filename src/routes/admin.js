@@ -4,6 +4,8 @@ const crypto = require('crypto');
 
 const dataStore = require('../dataStore');
 const adminAuth = require('../adminAuth');
+const zf = require('../zweiFaktor');
+const QRCode = require('qrcode');
 const csrf = require('../middleware/csrf');
 const { requireAdmin, validateId } = require('../middleware/auth');
 const { loginLimiter, settingsLimiter } = require('../middleware/rateLimit');
@@ -40,14 +42,39 @@ router.get('/login', (req, res) => {
 router.post('/login', loginLimiter, csrf.verifyToken, async (req, res) => {
   const valid = await adminAuth.verifyPassword(req.body.password);
   if (valid) {
+    const zweiter = await zf.istAktiv();
     // Session-ID nach dem Login erneuern (gegen Session Fixation)
     return req.session.regenerate((err) => {
       if (err) return res.status(500).render('error', { title: 'Fehler', message: 'Anmeldung fehlgeschlagen.' });
+      if (zweiter) {
+        req.session.pending2fa = { bis: Date.now() + 5 * 60 * 1000, versuche: 0 };
+        return res.redirect('/admin/login/2fa');
+      }
       req.session.isAdmin = true;
       res.redirect('/admin');
     });
   }
   res.render('admin/login', { error: 'Falsches Passwort.' });
+});
+
+router.get('/login/2fa', (req, res) => {
+  const p = req.session.pending2fa;
+  if (!p || p.bis < Date.now()) return res.redirect('/admin/login');
+  res.render('admin/login-2fa', { error: null });
+});
+
+router.post('/login/2fa', loginLimiter, csrf.verifyToken, async (req, res) => {
+  const p = req.session.pending2fa;
+  if (!p || p.bis < Date.now() || p.versuche >= 5) return req.session.regenerate(() => res.redirect('/admin/login'));
+  if (!(await zf.pruefe(req.body.code))) {
+    p.versuche += 1;
+    return res.status(401).render('admin/login-2fa', { error: 'Der Code stimmt nicht.' });
+  }
+  req.session.regenerate((err) => {
+    if (err) return res.status(500).render('error', { title: 'Fehler', message: 'Anmeldung fehlgeschlagen.' });
+    req.session.isAdmin = true;
+    res.redirect('/admin');
+  });
 });
 
 router.post('/logout', requireAdmin, csrf.verifyToken, (req, res) => {
@@ -66,8 +93,9 @@ router.get('/', async (req, res) => {
 
 // ---------- Globale Einstellungen ----------
 
-function renderSettings(res, overrides = {}) {
+async function renderSettings(res, overrides = {}) {
   res.render('admin/settings', {
+    tfa: { on: await zf.istAktiv(), setup: null, codes: null, error: null },
     baseUrl: config.BASE_URL,
     domainError: null,
     domainSaved: false,
@@ -115,6 +143,33 @@ router.post('/einstellungen/passwort', settingsLimiter, csrf.verifyToken, async 
 
   await adminAuth.changePassword(newPassword);
   renderSettings(res, { passwordSuccess: true });
+});
+
+router.post('/einstellungen/2fa/start', settingsLimiter, csrf.verifyToken, async (req, res) => {
+  if (await zf.istAktiv()) return res.redirect('/admin/einstellungen');
+  const geheimnis = zf.totp.neuesGeheimnis();
+  req.session.totpSetup = geheimnis;
+  const qr = await QRCode.toDataURL(zf.totp.otpauthUri(geheimnis, 'admin', 'EventSnap'), { margin: 1, width: 220 });
+  renderSettings(res, { tfa: { on: false, setup: { geheimnis, qr }, codes: null, error: null } });
+});
+
+router.post('/einstellungen/2fa/aktivieren', settingsLimiter, csrf.verifyToken, async (req, res) => {
+  const geheimnis = req.session.totpSetup;
+  if (!geheimnis) return res.redirect('/admin/einstellungen');
+  const codes = await zf.aktiviere(geheimnis, req.body.code);
+  if (!codes) {
+    const qr = await QRCode.toDataURL(zf.totp.otpauthUri(geheimnis, 'admin', 'EventSnap'), { margin: 1, width: 220 });
+    return renderSettings(res, { tfa: { on: false, setup: { geheimnis, qr }, codes: null, error: 'Der Code stimmt nicht. Bitte den aktuellen Code aus der App eingeben.' } });
+  }
+  delete req.session.totpSetup;
+  renderSettings(res, { tfa: { on: true, setup: null, codes, error: null } });
+});
+
+router.post('/einstellungen/2fa/ausschalten', settingsLimiter, csrf.verifyToken, async (req, res) => {
+  const ok = (await adminAuth.verifyPassword(req.body.password || '')) && (await zf.pruefe(req.body.code));
+  if (!ok) return renderSettings(res, { tfa: { on: true, setup: null, codes: null, error: 'Passwort oder Code stimmt nicht.' } });
+  await zf.ausschalten();
+  renderSettings(res);
 });
 
 router.get('/events/new', (req, res) => {

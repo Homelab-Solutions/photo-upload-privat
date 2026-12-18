@@ -205,3 +205,7 @@ Image: `ghcr.io/homelab-solutions/photo-upload-privat`, Daten unter `/app/data`,
 ## Support
 
 E-Mail: info@mildenberger.ms
+
+## Zwei-Faktor-Anmeldung (2FA)
+
+Jedes Konto kann 2FA mit einer Authenticator-App (TOTP, z. B. Aegis, Google oder Microsoft Authenticator) einschalten: in den Einstellungen bzw. im Konto „2FA einrichten“, QR-Code scannen, Code bestätigen. Dabei werden einmalig acht Wiederherstellungscodes angezeigt (jeder gilt einmal, bitte notieren). Notfall (Telefon und Wiederherstellungscodes verloren): im Container `node src/werkzeuge/2fa-zuruecksetzen.js` ausführen.

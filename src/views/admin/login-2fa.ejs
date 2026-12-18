@@ -1,0 +1,16 @@
+<%- include('../partials/head', { title: 'Zweiter Faktor' }) %>
+<div class="center-screen">
+  <div class="card container-narrow stack">
+    <div class="text-center"><h1>Zweiter Faktor</h1></div>
+    <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
+    <form method="POST" action="/admin/login/2fa" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field">
+        <label for="code">Code aus der Authenticator-App (oder Wiederherstellungscode)</label>
+        <input id="code" name="code" required autofocus autocomplete="one-time-code" inputmode="numeric">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block btn-lg">Anmelden</button>
+    </form>
+  </div>
+</div>
+<%- include('../partials/foot') %>
