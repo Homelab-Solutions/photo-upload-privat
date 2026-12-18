@@ -34,6 +34,8 @@ router.param('guestFolder', (req, res, next, value) => {
   next();
 });
 
+router.get('/passwort-vergessen', (req, res) => res.render('admin/passwort-vergessen'));
+
 router.get('/login', (req, res) => {
   if (req.session.isAdmin) return res.redirect('/admin');
   res.render('admin/login', { error: null });
