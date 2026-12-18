@@ -192,6 +192,16 @@ EventSnap collects guest photos at events: share a QR code, guests upload from t
 Image: `ghcr.io/homelab-solutions/photo-upload-privat`, Daten unter `/app/data`, Unraid-Vorlage: `templates/photo-upload-privat.xml`.
 `ADMIN_PASSWORD` ist beim ersten Start erforderlich, `BASE_URL` muss die Adresse für die Gäste sein.
 
+**Start:** Container mit Port 3005 (Weboberfläche) und dem Datenordner `/app/data` anlegen. Der Container passt die Besitzer des Datenordners an `PUID`/`PGID` an (Standard 99:100) und läuft danach als diese Benutzer-ID.
+
+**Update:** Neues Image ziehen und den Container neu anlegen (Unraid: „Update“ am Container). Die Daten im Datenordner bleiben erhalten.
+
+**Backup:** Den Datenordner `/app/data` (Unraid: `appdata/photo-upload-privat`) bei gestopptem Container kopieren. Er enthält Fotos, Videos, Events und die Admin-Konfiguration.
+
+**Restore:** Container stoppen, den gesicherten Datenordner zurückkopieren, Container starten.
+
+**Zurückrollen:** Im Feld „Repository“ statt `:latest` die letzte bekannte Version angeben, z. B. `ghcr.io/homelab-solutions/photo-upload-privat:v1.0.0`. Jede Veröffentlichung hat einen Versions-Tag `vX.Y.Z`.
+
 ## Support
 
 E-Mail: info@mildenberger.ms
