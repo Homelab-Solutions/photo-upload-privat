@@ -1,0 +1,32 @@
+<%- include('../partials/head', { title: 'Passwort festlegen' }) %>
+<div class="center-screen">
+  <div class="card container-narrow stack">
+    <div class="text-center">
+      <h1>Eigenes Passwort festlegen</h1>
+      <p class="text-muted">Das Startpasswort darf nicht bleiben. Bis zum Wechsel ist sonst nichts erreichbar.</p>
+    </div>
+    <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+    <form method="POST" action="/admin/passwort-aendern" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field">
+        <label for="currentPassword">Aktuelles Passwort</label>
+        <input type="password" id="currentPassword" name="currentPassword" required autocomplete="current-password" autofocus>
+      </div>
+      <div class="field">
+        <label for="newPassword">Neues Passwort</label>
+        <input type="password" id="newPassword" name="newPassword" required minlength="<%= mindest %>" maxlength="72" autocomplete="new-password">
+        <span class="hint">Mindestens <%= mindest %> Zeichen, nicht leicht zu erraten. Ein langer Satz funktioniert gut.</span>
+      </div>
+      <div class="field">
+        <label for="newPasswordRepeat">Neues Passwort wiederholen</label>
+        <input type="password" id="newPasswordRepeat" name="newPasswordRepeat" required minlength="<%= mindest %>" maxlength="72" autocomplete="new-password">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block btn-lg">Passwort speichern</button>
+    </form>
+    <form method="POST" action="/admin/logout" class="text-center">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button type="submit" class="btn btn-secondary btn-sm">Abmelden</button>
+    </form>
+  </div>
+</div>
+<%- include('../partials/foot') %>

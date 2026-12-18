@@ -17,7 +17,7 @@ function scheduleEvent(event) {
   const ms = hours * 60 * 60 * 1000;
   const timer = setInterval(() => {
     dataStore.backupEvent(event.id).catch((err) => {
-      console.error(`Backup fehlgeschlagen fuer Event ${event.id}:`, err.message);
+      console.error("Backup fehlgeschlagen fuer Event %s: %s", String(event.id), err.message);
     });
   }, ms);
   timer.unref();

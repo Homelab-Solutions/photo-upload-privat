@@ -5,12 +5,22 @@
       <h1>EventSnap Admin</h1>
       <p class="text-muted">Bitte melde dich an, um Events zu verwalten.</p>
     </div>
-    <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
+    <% if (erstzugang) { %>
+      <div class="alert alert-info" role="note">
+        <strong>Erstzugang:</strong> Benutzername <code>admin</code>, Passwort <code>admin</code>.
+        Nach der Anmeldung musst du sofort ein eigenes Passwort festlegen.
+      </div>
+    <% } %>
+    <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
     <form method="POST" action="/admin/login" class="stack">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="field">
-        <label for="password">Admin-Passwort</label>
-        <input type="password" id="password" name="password" required autofocus>
+        <label for="username">Benutzername</label>
+        <input type="text" id="username" name="username" required autofocus autocomplete="username" autocapitalize="none" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="password">Passwort</label>
+        <input type="password" id="password" name="password" required autocomplete="current-password">
       </div>
       <button type="submit" class="btn btn-primary btn-block btn-lg">Anmelden</button>
     </form>

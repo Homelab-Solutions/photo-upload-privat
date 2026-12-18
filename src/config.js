@@ -3,7 +3,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 require('dotenv').config();
 
-const DATA_DIR = path.join(__dirname, '..', 'data');
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, '..', 'data');
 
 // Session-Geheimnis: aus der Umgebung, sonst ein einmalig erzeugter Zufallswert
 // unter data/ (nie ein fester Standardwert im Code).
@@ -28,12 +28,15 @@ module.exports = {
   DATA_DIR,
   EVENTS_DIR: path.join(DATA_DIR, 'events'),
   BACKUPS_DIR: path.join(DATA_DIR, 'backups'),
+  AUDIT_LOG_PATH: path.join(DATA_DIR, 'audit.log'),
   ADMIN_CONFIG_PATH: path.join(DATA_DIR, 'admin-config.json'),
   ENV_PATH: path.join(__dirname, '..', '.env'),
 
   PORT: parseInt(process.env.PORT, 10) || 3005,
-  // Nur fuer die Erstmigration relevant, siehe adminAuth.js: Danach lebt das
-  // gehashte Passwort in data/admin-config.json und dieser Wert wird ignoriert.
+  // Nur fuer den Erstzugang relevant, siehe adminAuth.js: Danach lebt das
+  // gehashte Passwort in data/admin-config.json und diese Werte werden ignoriert.
+  // Ohne ADMIN_PASSWORD gilt der Standard-Erstzugang admin/admin mit erzwungenem Wechsel.
+  ADMIN_USER: (process.env.ADMIN_USER || 'admin').trim() || 'admin',
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || null,
   SESSION_SECRET: resolveSessionSecret(),
   BASE_URL: process.env.BASE_URL || `http://localhost:${process.env.PORT || 3005}`,

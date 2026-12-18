@@ -23,16 +23,34 @@ app.disable('x-powered-by');
 // Health-Check (ohne Sitzung, fuer Docker/Reverse Proxy)
 app.get('/healthz', (req, res) => res.json({ status: 'ok' }));
 
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
+  "connect-src 'self'",
+  "font-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
 app.use((req, res, next) => {
+  res.setHeader('Content-Security-Policy', CSP);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'same-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=15552000');
   next();
 });
 
-app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
+app.use(express.urlencoded({ extended: true, limit: '100kb', parameterLimit: 2000 }));
+app.use(express.json({ limit: '100kb' }));
 app.use(
   express.static(path.join(__dirname, '..', 'public'), {
     maxAge: '1h',
@@ -82,6 +100,12 @@ async function start() {
   await fs.ensureDir(config.BACKUPS_DIR);
   await adminAuth.ensureMigrated();
   await backupScheduler.initSchedules();
+  if (/^https:/i.test(config.BASE_URL) && !config.TRUST_PROXY) {
+    console.warn('Hinweis: BASE_URL ist https, TRUST_PROXY aber nicht gesetzt. Hinter einem Reverse Proxy TRUST_PROXY=true setzen, sonst fehlen Client-Adresse und Secure-Cookie.');
+  }
+  if (await adminAuth.erstzugangAnzeigen()) {
+    console.warn('Hinweis: Es gilt noch der Erstzugang admin/admin. Sofort anmelden und ein eigenes Passwort festlegen; die App bis dahin nicht ins Internet freigeben.');
+  }
 
   const server = app.listen(config.PORT, '0.0.0.0', () => {
     console.log(`EventSnap läuft auf http://0.0.0.0:${config.PORT}`);

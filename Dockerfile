@@ -1,4 +1,4 @@
-FROM mirror.gcr.io/library/node:22-alpine
+FROM mirror.gcr.io/library/node:26-alpine
 LABEL org.opencontainers.image.source="https://github.com/Homelab-Solutions/photo-upload-privat"
 
 # sharp benoetigt vips zur Laufzeit

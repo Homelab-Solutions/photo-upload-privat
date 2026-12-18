@@ -41,19 +41,56 @@
       </div>
       <div class="field">
         <label for="newPassword">Neues Passwort</label>
-        <input type="password" id="newPassword" name="newPassword" required minlength="8" autocomplete="new-password">
-        <span class="hint">Mindestens 8 Zeichen.</span>
+        <input type="password" id="newPassword" name="newPassword" required minlength="10" maxlength="72" autocomplete="new-password">
+        <span class="hint">Mindestens 10 Zeichen, nicht leicht zu erraten.</span>
       </div>
       <div class="field">
         <label for="newPasswordRepeat">Neues Passwort wiederholen</label>
-        <input type="password" id="newPasswordRepeat" name="newPasswordRepeat" required minlength="8" autocomplete="new-password">
+        <input type="password" id="newPasswordRepeat" name="newPasswordRepeat" required minlength="10" maxlength="72" autocomplete="new-password">
       </div>
       <button type="submit" class="btn btn-primary">Passwort ändern</button>
     </form>
   </div>
 
   <div class="card mt-2 stack">
-    <h2>Zwei-Faktor-Anmeldung (2FA)</h2>
+    <h2 class="mt-0" style="font-size:1.1rem;">Sicherheit</h2>
+    <% if (sicherheitFehler) { %><div class="alert alert-error" role="alert"><%= sicherheitFehler %></div><% } %>
+    <% if (sicherheitGespeichert) { %><div class="alert alert-success">Sicherheitseinstellungen gespeichert.</div><% } %>
+    <form method="POST" action="/admin/einstellungen/sicherheit" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field">
+        <label for="sessionDays">Angemeldet bleiben</label>
+        <select id="sessionDays" name="sessionDays">
+          <% [[0,'Nur diese Sitzung (nach 12 Stunden Inaktivität abgemeldet)'],[30,'1 Monat'],[90,'3 Monate'],[180,'6 Monate'],[270,'9 Monate'],[365,'12 Monate']].forEach(function (o) { %>
+            <option value="<%= o[0] %>" <%= sicherheit.sessionDays === o[0] ? 'selected' : '' %>><%= o[1] %></option>
+          <% }) %>
+        </select>
+        <span class="hint">Längere Zeiten nur auf eigenen Geräten verwenden.</span>
+      </div>
+      <div class="field">
+        <label for="adminNetze">Admin-Bereich nur aus diesen Netzen</label>
+        <textarea id="adminNetze" name="adminNetze" rows="3" placeholder="leer = von überall erreichbar (z. B. 192.168.1.0/24)"><%= sicherheit.adminNetze.join('\n') %></textarea>
+        <span class="hint">Ein Eintrag pro Zeile (IP oder Netz, nicht größer als /16). Deine aktuelle Adresse: <code><%= clientIp %></code>. Sie muss enthalten sein. Gäste-Seiten sind davon nicht betroffen.</span>
+      </div>
+      <div class="field">
+        <label for="loginNetze">Ohne Anmeldung aus diesen Netzen</label>
+        <textarea id="loginNetze" name="loginNetze" rows="3" placeholder="leer = Anmeldung immer nötig"><%= sicherheit.loginNetze.join('\n') %></textarea>
+        <span class="hint">Aus diesen Netzen ist der Admin-Bereich ohne Passwort offen. Nur für ein vertrauenswürdiges Heimnetz, nie für große Netze. <% if (!proxyOk) { %>Hinter einem Reverse Proxy wirkt das nur mit <code>TRUST_PROXY=true</code>; sonst wird die Ausnahme zur Sicherheit nicht angewendet.<% } else { %>Der Anwendungsport darf dabei nur über den Proxy erreichbar sein.<% } %></span>
+      </div>
+      <div class="field">
+        <label class="checkbox-row"><input type="checkbox" name="tfaPflicht" <%= sicherheit.tfaPflicht ? 'checked' : '' %> <%= tfa.on ? '' : 'disabled' %>> 2FA bei der Anmeldung erzwingen</label>
+        <span class="hint"><%= tfa.on ? 'Ohne eingerichtete 2FA ist dann nur die Einstellungsseite erreichbar.' : 'Zuerst 2FA einrichten (weiter unten).' %></span>
+      </div>
+      <div class="field">
+        <label for="sicherheitPasswort">Aktuelles Passwort zur Bestätigung</label>
+        <input type="password" id="sicherheitPasswort" name="password" required autocomplete="current-password">
+      </div>
+      <button type="submit" class="btn btn-primary">Speichern</button>
+    </form>
+  </div>
+
+  <div class="card mt-2 stack">
+    <h2 class="mt-0" style="font-size:1.1rem;">Zwei-Faktor-Anmeldung (2FA)</h2>
     <% if (tfa.error) { %><div class="alert alert-error"><%= tfa.error %></div><% } %>
     <% if (tfa.codes) { %>
       <div class="alert alert-success">2FA ist aktiv.</div>
@@ -90,9 +127,10 @@
     <p class="mb-0">Diese Änderung erfordert einen manuellen Neustart des Containers
       (z.B. <code>docker compose restart</code>), damit die neue Domain für QR-Codes
       wirksam wird.</p>
-    <button type="button" class="btn btn-primary mt-2" onclick="document.getElementById('restart-modal').classList.remove('open')">Verstanden</button>
+    <button type="button" class="btn btn-primary mt-2" data-close-modal="restart-modal">Verstanden</button>
   </div>
 </div>
 <% } %>
 
+<script src="/js/settings.js"></script>
 <%- include('../partials/foot') %>

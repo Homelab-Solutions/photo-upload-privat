@@ -97,7 +97,8 @@
         rejected.push(`${file.name}: nicht unterstütztes Format.`);
         continue;
       }
-      const limit = isImage ? window.MAX_IMAGE_MB : window.MAX_VIDEO_MB;
+      const cfg = (document.getElementById('app-config') || { dataset: {} }).dataset;
+      const limit = Number(isImage ? cfg.maxImageMb : cfg.maxVideoMb);
       if (file.size > limit * 1024 * 1024) {
         rejected.push(`${file.name}: zu groß (max. ${limit} MB).`);
         continue;

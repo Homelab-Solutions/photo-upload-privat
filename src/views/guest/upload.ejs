@@ -35,9 +35,6 @@
     </div>
   <% } %>
 </div>
-<script>
-  window.MAX_IMAGE_MB = <%= maxImageMb %>;
-  window.MAX_VIDEO_MB = <%= maxVideoMb %>;
-</script>
+<div id="app-config" hidden data-max-image-mb="<%= maxImageMb %>" data-max-video-mb="<%= maxVideoMb %>"></div>
 <script src="/js/upload.js"></script>
 <%- include('../partials/foot') %>

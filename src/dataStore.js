@@ -13,8 +13,26 @@ const { v4: uuid } = require('uuid');
 const { EVENTS_DIR, BACKUPS_DIR, ADMIN_CONFIG_PATH, ENV_PATH } = require('./config');
 const { readJson, updateJson, invalidate } = require('./utils/jsonFile');
 
+// Pfadbausteine werden hier erzwungen, damit nie ein Pfad ausserhalb von data/ entsteht
+const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FOLDER_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const FILE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,200}$/;
+
+function pruefeId(eventId) {
+  if (typeof eventId !== 'string' || !ID_RE.test(eventId)) throw new Error('Ungueltige Event-ID');
+  return eventId;
+}
+function pruefeOrdner(name) {
+  if (typeof name !== 'string' || !FOLDER_RE.test(name)) throw new Error('Ungueltiger Ordnername');
+  return name;
+}
+function pruefeDatei(name) {
+  if (typeof name !== 'string' || !FILE_RE.test(name) || name.includes('..')) throw new Error('Ungueltiger Dateiname');
+  return name;
+}
+
 function eventDir(eventId) {
-  return path.join(EVENTS_DIR, eventId);
+  return path.join(EVENTS_DIR, pruefeId(eventId));
 }
 function configPath(eventId) {
   return path.join(eventDir(eventId), 'config.json');
@@ -26,7 +44,7 @@ function uploadsDir(eventId) {
   return path.join(eventDir(eventId), 'uploads');
 }
 function guestDir(eventId, guestFolder) {
-  return path.join(uploadsDir(eventId), guestFolder);
+  return path.join(uploadsDir(eventId), pruefeOrdner(guestFolder));
 }
 
 // ---------- Admin-Konfiguration ----------
@@ -223,6 +241,7 @@ async function getPhoto(eventId, photoId) {
 
 function paths(eventId) {
   return {
+    safeFile: pruefeDatei,
     eventDir: eventDir(eventId),
     uploadsDir: uploadsDir(eventId),
     guestDir: (guestFolder) => guestDir(eventId, guestFolder),

@@ -7,7 +7,10 @@ const adminAuth = require('../adminAuth');
 const zf = require('../zweiFaktor');
 const QRCode = require('qrcode');
 const csrf = require('../middleware/csrf');
-const { requireAdmin, validateId } = require('../middleware/auth');
+const { requireAdmin, adminNetzGate, validateId } = require('../middleware/auth');
+const sicherheit = require('../sicherheit');
+const netz = require('../netz');
+const { audit } = require('../audit');
 const { loginLimiter, settingsLimiter } = require('../middleware/rateLimit');
 const { streamZip } = require('../utils/zip');
 const { eventQrDataUrl, eventUrl } = require('../utils/qr');
@@ -18,6 +21,11 @@ const { TEMPLATES } = config;
 const { asyncSafe } = require('../utils/asyncSafe');
 const router = asyncSafe(express.Router());
 
+router.use(adminNetzGate);
+router.use((req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
 router.use(csrf.ensureToken);
 
 router.use((req, res, next) => {
@@ -36,27 +44,44 @@ router.param('guestFolder', (req, res, next, value) => {
 
 router.get('/passwort-vergessen', (req, res) => res.render('admin/passwort-vergessen'));
 
-router.get('/login', (req, res) => {
+router.get('/login', async (req, res) => {
   if (req.session.isAdmin) return res.redirect('/admin');
-  res.render('admin/login', { error: null });
+  res.render('admin/login', { error: null, erstzugang: await adminAuth.erstzugangAnzeigen() });
 });
 
+// Schliesst die Anmeldung ab: Session-ID erneuern, Laufzeit gemaess Einstellung setzen
+async function meldeAn(req, res) {
+  const s = await sicherheit.lese();
+  req.session.regenerate(async (err) => {
+    if (err) return res.status(500).render('error', { title: 'Fehler', message: 'Anmeldung fehlgeschlagen.' });
+    req.session.isAdmin = true;
+    req.session.pwStand = await adminAuth.passwortStand();
+    if (s.sessionDays) {
+      req.session.cookie.maxAge = s.sessionDays * 24 * 60 * 60 * 1000;
+      req.session.adminBis = Date.now() + req.session.cookie.maxAge;
+    } else {
+      req.session.cookie.maxAge = null; // Cookie nur fuer die Browsersitzung
+    }
+    audit('anmeldung-ok', req);
+    res.redirect('/admin');
+  });
+}
+
 router.post('/login', loginLimiter, csrf.verifyToken, async (req, res) => {
-  const valid = await adminAuth.verifyPassword(req.body.password);
-  if (valid) {
-    const zweiter = await zf.istAktiv();
-    // Session-ID nach dem Login erneuern (gegen Session Fixation)
+  const ergebnis = await adminAuth.verifyLogin(req.body.username, req.body.password);
+  if (!ergebnis.ok) {
+    audit('anmeldung-fehlgeschlagen', req);
+    return res.status(401).render('admin/login', { error: 'Benutzername oder Passwort stimmt nicht.', erstzugang: await adminAuth.erstzugangAnzeigen() });
+  }
+  if (!ergebnis.mustChange && (await zf.istAktiv())) {
+    // Zweiter Faktor: erst nach dem Code gilt die Anmeldung
     return req.session.regenerate((err) => {
       if (err) return res.status(500).render('error', { title: 'Fehler', message: 'Anmeldung fehlgeschlagen.' });
-      if (zweiter) {
-        req.session.pending2fa = { bis: Date.now() + 5 * 60 * 1000, versuche: 0 };
-        return res.redirect('/admin/login/2fa');
-      }
-      req.session.isAdmin = true;
-      res.redirect('/admin');
+      req.session.pending2fa = { bis: Date.now() + 5 * 60 * 1000, versuche: 0 };
+      res.redirect('/admin/login/2fa');
     });
   }
-  res.render('admin/login', { error: 'Falsches Passwort.' });
+  return meldeAn(req, res);
 });
 
 router.get('/login/2fa', (req, res) => {
@@ -70,20 +95,43 @@ router.post('/login/2fa', loginLimiter, csrf.verifyToken, async (req, res) => {
   if (!p || p.bis < Date.now() || p.versuche >= 5) return req.session.regenerate(() => res.redirect('/admin/login'));
   if (!(await zf.pruefe(req.body.code))) {
     p.versuche += 1;
+    audit('2fa-fehlgeschlagen', req);
     return res.status(401).render('admin/login-2fa', { error: 'Der Code stimmt nicht.' });
   }
-  req.session.regenerate((err) => {
-    if (err) return res.status(500).render('error', { title: 'Fehler', message: 'Anmeldung fehlgeschlagen.' });
-    req.session.isAdmin = true;
-    res.redirect('/admin');
-  });
+  return meldeAn(req, res);
 });
 
-router.post('/logout', requireAdmin, csrf.verifyToken, (req, res) => {
+router.post('/logout', csrf.verifyToken, (req, res) => {
+  if (!req.session.isAdmin) return res.redirect('/admin/login');
+  audit('abmeldung', req);
   req.session.destroy(() => res.redirect('/admin/login'));
 });
 
 router.use(requireAdmin);
+
+// ---------- Pflichtwechsel des Erstpassworts ----------
+
+router.get('/passwort-aendern', async (req, res) => {
+  if (!(await adminAuth.mussWechseln())) return res.redirect('/admin');
+  res.render('admin/passwort-aendern', { error: null, mindest: adminAuth.MIN_LAENGE });
+});
+
+router.post('/passwort-aendern', settingsLimiter, csrf.verifyToken, async (req, res) => {
+  if (!(await adminAuth.mussWechseln())) return res.redirect('/admin');
+  const { currentPassword, newPassword, newPasswordRepeat } = req.body;
+  const zeige = (error) => res.status(400).render('admin/passwort-aendern', { error, mindest: adminAuth.MIN_LAENGE });
+  if (!(await adminAuth.verifyPassword(currentPassword))) {
+    audit('passwort-wechsel-fehlgeschlagen', req);
+    return zeige('Das aktuelle Passwort stimmt nicht.');
+  }
+  if (newPassword !== newPasswordRepeat) return zeige('Die neuen Passwörter stimmen nicht überein.');
+  const fehler = adminAuth.pruefeNeuesPasswort(newPassword, adminAuth.benutzername(await dataStore.getAdminConfig()));
+  if (fehler) return zeige(fehler);
+  await adminAuth.changePassword(newPassword);
+  req.session.pwStand = await adminAuth.passwortStand();
+  audit('passwort-erstwechsel', req);
+  res.redirect('/admin');
+});
 
 router.get('/', async (req, res) => {
   const events = await dataStore.listEvents();
@@ -103,6 +151,11 @@ async function renderSettings(res, overrides = {}) {
     domainSaved: false,
     passwordError: null,
     passwordSuccess: false,
+    sicherheit: await sicherheit.lese(),
+    sicherheitFehler: null,
+    sicherheitGespeichert: false,
+    clientIp: netz.normalisiere(res.req.ip),
+    proxyOk: config.TRUST_PROXY,
     ...overrides,
   });
 }
@@ -139,12 +192,35 @@ router.post('/einstellungen/passwort', settingsLimiter, csrf.verifyToken, async 
   if (newPassword !== newPasswordRepeat) {
     return renderSettings(res, { passwordError: 'Die neuen Passwörter stimmen nicht überein.' });
   }
-  if (newPassword.length < 8) {
-    return renderSettings(res, { passwordError: 'Das neue Passwort muss mindestens 8 Zeichen lang sein.' });
-  }
+  const fehler = adminAuth.pruefeNeuesPasswort(newPassword, adminAuth.benutzername(await dataStore.getAdminConfig()));
+  if (fehler) return renderSettings(res, { passwordError: fehler });
 
   await adminAuth.changePassword(newPassword);
+  req.session.pwStand = await adminAuth.passwortStand();
+  audit('passwort-geaendert', req);
   renderSettings(res, { passwordSuccess: true });
+});
+
+router.post('/einstellungen/sicherheit', settingsLimiter, csrf.verifyToken, async (req, res) => {
+  const b = req.body;
+  const zeige = (fehler) => renderSettings(res, { sicherheitFehler: fehler });
+  if (!(await adminAuth.verifyPassword(b.password))) {
+    audit('sicherheit-passwort-falsch', req);
+    return zeige('Zum Ändern der Sicherheitseinstellungen bitte das aktuelle Passwort eingeben.');
+  }
+  const tage = parseInt(b.sessionDays, 10);
+  if (!sicherheit.SESSION_TAGE.includes(tage)) return zeige('Ungültige Angabe für „Angemeldet bleiben“.');
+  const login = netz.parseListe(b.loginNetze);
+  const admin = netz.parseListe(b.adminNetze);
+  if (login.fehler.length || admin.fehler.length) return zeige([...login.fehler, ...admin.fehler].join(' '));
+  if (admin.netze.length && !netz.passt(req.ip, admin.netze)) {
+    return zeige('Die eigene Adresse muss in „Admin-Bereich nur aus diesen Netzen“ enthalten sein, sonst sperrst du dich aus.');
+  }
+  const pflicht = b.tfaPflicht === 'on';
+  if (pflicht && !(await zf.istAktiv())) return zeige('2FA erzwingen geht erst, wenn 2FA eingerichtet ist.');
+  await sicherheit.speichere({ sessionDays: tage, loginNetze: login.netze, adminNetze: admin.netze, tfaPflicht: pflicht });
+  audit('sicherheit-geaendert', req, { sessionDays: tage, loginNetze: login.netze.length, adminNetze: admin.netze.length, tfaPflicht: pflicht });
+  renderSettings(res, { sicherheitGespeichert: true });
 });
 
 router.post('/einstellungen/2fa/start', settingsLimiter, csrf.verifyToken, async (req, res) => {
@@ -159,6 +235,7 @@ router.post('/einstellungen/2fa/aktivieren', settingsLimiter, csrf.verifyToken, 
   const geheimnis = req.session.totpSetup;
   if (!geheimnis) return res.redirect('/admin/einstellungen');
   const codes = await zf.aktiviere(geheimnis, req.body.code);
+  if (codes) audit('2fa-aktiviert', req);
   if (!codes) {
     const qr = await QRCode.toDataURL(zf.totp.otpauthUri(geheimnis, 'admin', 'EventSnap'), { margin: 1, width: 220 });
     return renderSettings(res, { tfa: { on: false, setup: { geheimnis, qr }, codes: null, error: 'Der Code stimmt nicht. Bitte den aktuellen Code aus der App eingeben.' } });
@@ -170,7 +247,11 @@ router.post('/einstellungen/2fa/aktivieren', settingsLimiter, csrf.verifyToken, 
 router.post('/einstellungen/2fa/ausschalten', settingsLimiter, csrf.verifyToken, async (req, res) => {
   const ok = (await adminAuth.verifyPassword(req.body.password || '')) && (await zf.pruefe(req.body.code));
   if (!ok) return renderSettings(res, { tfa: { on: true, setup: null, codes: null, error: 'Passwort oder Code stimmt nicht.' } });
+  if ((await sicherheit.lese()).tfaPflicht) {
+    return renderSettings(res, { tfa: { on: true, setup: null, codes: null, error: '2FA ist als Pflicht eingestellt. Erst die Pflicht unter „Sicherheit“ ausschalten.' } });
+  }
   await zf.ausschalten();
+  audit('2fa-ausgeschaltet', req);
   renderSettings(res);
 });
 
@@ -308,9 +389,9 @@ router.get('/events/:id/media/:photoId/:variant(thumb|original)', async (req, re
   if (!photo) return res.status(404).end();
   const paths = dataStore.paths(req.params.id);
   if (req.params.variant === 'thumb' && photo.thumbFilename) {
-    return res.sendFile(path.join(paths.thumbsDir(photo.guestFolder), photo.thumbFilename));
+    return res.sendFile(path.join(paths.thumbsDir(photo.guestFolder), paths.safeFile(photo.thumbFilename)));
   }
-  return res.sendFile(path.join(paths.originalDir(photo.guestFolder), photo.storedFilename));
+  return res.sendFile(path.join(paths.originalDir(photo.guestFolder), paths.safeFile(photo.storedFilename)));
 });
 
 function uniqueArcNames(photos) {
@@ -334,7 +415,7 @@ router.get('/events/:id/download-all', async (req, res) => {
   const photos = await dataStore.getMetadata(req.params.id);
   const paths = dataStore.paths(req.params.id);
   const files = uniqueArcNames(photos).map(({ photo, arcName }) => ({
-    filePath: path.join(paths.originalDir(photo.guestFolder), photo.storedFilename),
+    filePath: path.join(paths.originalDir(photo.guestFolder), paths.safeFile(photo.storedFilename)),
     arcName: `${photo.guestName}/${arcName}`,
   }));
   await streamZip(res, `${event.name.replace(/[^a-z0-9]+/gi, '_')}_alle.zip`, files);
@@ -345,7 +426,7 @@ router.get('/events/:id/download-guest/:guestFolder', async (req, res) => {
   if (!photos.length) return res.status(404).send('Keine Fotos gefunden.');
   const paths = dataStore.paths(req.params.id);
   const files = uniqueArcNames(photos).map(({ photo, arcName }) => ({
-    filePath: path.join(paths.originalDir(photo.guestFolder), photo.storedFilename),
+    filePath: path.join(paths.originalDir(photo.guestFolder), paths.safeFile(photo.storedFilename)),
     arcName,
   }));
   await streamZip(res, `${photos[0].guestName.replace(/[^a-z0-9]+/gi, '_')}.zip`, files);

@@ -44,8 +44,6 @@
   <a class="btn btn-secondary btn-sm lightbox-download" id="lightbox-download" href="#">Herunterladen</a>
 </div>
 
-<script>
-  window.EVENT_ID = <%- JSON.stringify(event.id) %>;
-</script>
+<div id="app-config" hidden data-event-id="<%= event.id %>"></div>
 <script src="/js/gallery.js"></script>
 <%- include('../partials/foot') %>

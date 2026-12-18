@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.1 - 2026-12-18
+
+- Sicherheit: `archiver` auf Version 8 und `minimatch` per `overrides` auf 11 aktualisiert (behebt die Funde bei `glob`/`minimatch`); ZIP-Download unverändert getestet. Basis-Image jetzt Node 26 (aktuelle LTS).
+
+## 1.3.0 - 2026-12-18
+
+- Erstzugang **admin / admin** (oder `ADMIN_USER`/`ADMIN_PASSWORD`) mit erzwungenem Passwortwechsel bei der ersten Anmeldung; die Anmeldeseite zeigt den Zugang nur, solange er gilt. Anmeldung jetzt mit Benutzername und Passwort.
+- Neue Passwortregeln (mind. 10 Zeichen, keine leicht zu erratenden Passwörter); bcrypt-Kosten erhöht; Passwortwechsel beendet andere Admin-Sitzungen.
+- Neue Einstellungen unter „Sicherheit“: Dauer des Angemeldet-Bleibens (Sitzung/1/3/6/9/12 Monate), Admin-Bereich nur aus bestimmten Netzen, Anmeldung ohne Passwort aus einem Heimnetz, 2FA erzwingen.
+- Sicherheit: Content-Security-Policy (keine Inline-Skripte mehr), weitere Schutz-Header, HSTS bei HTTPS, `no-store` im Admin-Bereich, Anmeldebegrenzung zählt nur Fehlversuche, Audit-Log `data/audit.log` (ohne Passwörter), strengere Prüfung aller Pfadbausteine, kleinere Formulargrenzen, `qs` aktualisiert.
+- Galerie: Auswahlkreis auch auf hellen Bildern gut sichtbar, Werkzeugleiste ohne harte Fläche; Touch-Flächen mindestens 44 px.
+- Beispielbilder neu erstellt (Beispieldaten, zwei neue Bilder: Erstzugang, Sicherheits-Einstellungen).
+- Tests in `test/` (Erstzugang, Pflichtwechsel, Netzregeln, Anmeldebegrenzung, Sitzungsende).
+
 ## 1.2.0 - 2026-12-18
 
 - Passwortfelder mit Auge-Symbol (anzeigen/verbergen).

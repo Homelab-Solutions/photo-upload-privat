@@ -4,7 +4,7 @@
     <div class="text-center"><h1>Passwort vergessen</h1></div>
     <p>EventSnap versendet keine E-Mails. Das Admin-Passwort lässt sich nur direkt auf dem Server zurücksetzen:</p>
     <pre>docker exec -it &lt;Containername&gt; node src/werkzeuge/passwort-zuruecksetzen.js "&lt;neues Passwort&gt;"</pre>
-    <p class="text-muted">Mindestens 8 Zeichen. Danach mit dem neuen Passwort anmelden und es in den Einstellungen bei Bedarf ändern. 2FA bleibt unverändert (bei Verlust: <code>2fa-zuruecksetzen.js</code>).</p>
+    <p class="text-muted">Mindestens 10 Zeichen, nicht leicht zu erraten. Danach mit dem neuen Passwort anmelden (Benutzername wie bisher, Standard <code>admin</code>). 2FA bleibt unverändert (bei Verlust: <code>2fa-zuruecksetzen.js</code>).</p>
     <a class="btn btn-block" href="/admin/login">Zurück zur Anmeldung</a>
   </div>
 </div>

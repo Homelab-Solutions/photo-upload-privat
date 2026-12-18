@@ -332,16 +332,16 @@ router.get('/media/:photoId/:variant(thumb|original)', requireGuestName, async (
   // Dateinamen enthalten eine UUID und aendern sich nie: privat cachen
   res.setHeader('Cache-Control', 'private, max-age=86400');
   if (req.params.variant === 'thumb' && photo.thumbFilename) {
-    return res.sendFile(path.join(paths.thumbsDir(photo.guestFolder), photo.thumbFilename));
+    return res.sendFile(path.join(paths.thumbsDir(photo.guestFolder), paths.safeFile(photo.thumbFilename)));
   }
-  return res.sendFile(path.join(paths.originalDir(photo.guestFolder), photo.storedFilename));
+  return res.sendFile(path.join(paths.originalDir(photo.guestFolder), paths.safeFile(photo.storedFilename)));
 });
 
 router.get('/photos/:photoId/download', requireGuestName, async (req, res) => {
   const photo = await dataStore.getPhoto(req.event.id, req.params.photoId);
   if (!photo || photo.status !== 'approved') return res.status(404).end();
   const paths = dataStore.paths(req.event.id);
-  const filePath = path.join(paths.originalDir(photo.guestFolder), photo.storedFilename);
+  const filePath = path.join(paths.originalDir(photo.guestFolder), paths.safeFile(photo.storedFilename));
   res.download(filePath, photo.originalFilename);
 });
 
@@ -370,7 +370,7 @@ router.post('/download-zip', requireGuestName, csrf.verifyToken, async (req, res
 
   const paths = dataStore.paths(req.event.id);
   const files = uniqueArcNames(selected).map(({ photo, arcName }) => ({
-    filePath: path.join(paths.originalDir(photo.guestFolder), photo.storedFilename),
+    filePath: path.join(paths.originalDir(photo.guestFolder), paths.safeFile(photo.storedFilename)),
     arcName,
   }));
   await streamZip(res, `${req.event.name.replace(/[^a-z0-9]+/gi, '_')}_auswahl.zip`, files);
@@ -382,7 +382,7 @@ router.get('/download-all', requireGuestName, async (req, res) => {
 
   const paths = dataStore.paths(req.event.id);
   const files = uniqueArcNames(approved).map(({ photo, arcName }) => ({
-    filePath: path.join(paths.originalDir(photo.guestFolder), photo.storedFilename),
+    filePath: path.join(paths.originalDir(photo.guestFolder), paths.safeFile(photo.storedFilename)),
     arcName,
   }));
   await streamZip(res, `${req.event.name.replace(/[^a-z0-9]+/gi, '_')}_alle.zip`, files);

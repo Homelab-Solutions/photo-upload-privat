@@ -2,7 +2,8 @@ const rateLimit = require('express-rate-limit');
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 20,
+  limit: 10,
+  skipSuccessfulRequests: true, // zaehlt nur Fehlversuche
   standardHeaders: true,
   legacyHeaders: false,
   message: 'Zu viele Login-Versuche. Bitte spaeter erneut versuchen.',

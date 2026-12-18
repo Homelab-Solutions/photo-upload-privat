@@ -1,6 +1,6 @@
 (function () {
   const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
-  const eventId = window.EVENT_ID;
+  const eventId = (document.getElementById('app-config') || { dataset: {} }).dataset.eventId;
   const selected = new Set();
 
   const grid = document.getElementById('gallery-grid');

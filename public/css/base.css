@@ -503,3 +503,15 @@ label:has(> .select-all-guest) { display: inline-flex; align-items: center; gap:
 .pw-wrap input{width:100%;box-sizing:border-box;padding-right:3rem}
 .pw-auge{position:absolute;right:.25rem;top:50%;transform:translateY(-50%);min-width:44px;min-height:44px;background:none;border:0;cursor:pointer;font-size:1.1rem;color:inherit}
 .pw-auge[aria-pressed="true"]{opacity:.6}
+
+/* Kontrast: Auswahlkreis auch auf hellen Bildern sichtbar; Werkzeugleiste ohne harte Fläche auf dem Verlauf */
+.photo-tile .select-check:not(:checked) {
+  background:
+    radial-gradient(circle at center, rgba(0,0,0,0.5) 0 12px, transparent 13px),
+    radial-gradient(circle at center, transparent 0 11px, #fff 11.5px 13px, rgba(0,0,0,0.35) 13.5px 14.5px, transparent 15px);
+}
+.gallery-toolbar {
+  background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}

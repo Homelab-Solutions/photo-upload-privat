@@ -28,12 +28,14 @@ Moderne, responsive Web-App zum Sammeln und Teilen von Gaeste-Fotos bei Feiern
 
 | Ansicht | Beschreibung |
 |---|---|
-| ![Galerie](docs/screenshots/01-galerie.png) | Galerie eines Events im Design „Elegante Hochzeit“: freigegebene Fotos mit Uploader-Namen, Likes, Auswahl und Download. |
+| ![Galerie](docs/screenshots/01-galerie.png) | Galerie eines Events (Beispieldaten) im Design „Elegante Hochzeit“: freigegebene Fotos mit Uploader-Namen, Likes, Auswahl und Download. |
 | ![Events](docs/screenshots/02-admin-events.png) | Admin-Übersicht: mehrere Events mit Design, Uploads, Freigaben, Gästen und Speicherbedarf. |
 | ![Event mit QR-Code](docs/screenshots/03-admin-event-qr.png) | Event bearbeiten: Gast-Link, QR-Code, Statistik, ZIP-Download, Sicherung und Einstellungen. |
 | ![Moderation](docs/screenshots/04-admin-moderation.png) | Moderation: Uploads nach Gast gruppiert, Filter nach Status, Freigeben, Ablehnen, Löschen. |
-| ![Gast-Ansichten mobil](docs/screenshots/05-gast-mobil.png) | Gast auf dem Handy: Event-Passwort, Auswahl „Hochladen“ oder „Galerie“, Upload-Seite. |
+| ![Gast-Ansichten mobil](docs/screenshots/05-gast-mobil.png) | Gast auf dem Handy: Event-Passwort, Auswahl „Hochladen“ oder „Galerie“, Upload-Seite, Galerie. |
 | ![Galerie Geburtstag](docs/screenshots/06-galerie-geburtstag.png) | Galerie im Design „Fröhliche Geburtstagsparty“. |
+| ![Erstzugang](docs/screenshots/07-erstzugang.png) | Anmeldung: beim ersten Start gilt der Erstzugang admin/admin, danach muss ein eigenes Passwort gesetzt werden. |
+| ![Sicherheit](docs/screenshots/08-admin-sicherheit.png) | Einstellungen: Passwort, Sicherheit (Cookie-Dauer, Netze, 2FA-Pflicht) und Zwei-Faktor-Anmeldung. |
 
 Die Screenshots zeigen eine eigens angelegte Demo-Instanz mit erfundenen Events und Gästen. Die Bilder in den Galerien sind selbst erzeugte Grafiken (per Skript gezeichnet: Ballons, Torten, Lichterketten, Landschaften), keine Fotos und keine Personen. Fremde Logos kommen nicht vor.
 
@@ -77,9 +79,8 @@ data/
 ```
 
 Das Admin-Passwort wird ausschliesslich in `data/admin-config.json` verwaltet
-(bcrypt-Hash, ueber `src/adminAuth.js` + `src/dataStore.js`). `ADMIN_PASSWORD`
-in der `.env` wird nur beim allerersten Start gelesen, um diese Datei einmalig
-zu erzeugen (Migration) - siehe Abschnitt "Admin-Passwort & Domain aendern".
+(bcrypt-Hash, ueber `src/adminAuth.js` + `src/dataStore.js`). Beim allerersten Start
+entsteht der Erstzugang (siehe Abschnitt "Erste Anmeldung").
 
 ## Setup (lokal ohne Docker)
 
@@ -105,7 +106,8 @@ und Backups persistent.
 
 | Variable | Pflicht | Beschreibung |
 |---|---|---|
-| `ADMIN_PASSWORD` | nur fuer Erstinstallation | Admin-Passwort, wird **nur beim allerersten Start** gelesen und dann gehasht nach `data/admin-config.json` migriert. Danach wird dieser Wert komplett ignoriert - Passwort aendern nur noch ueber `/admin/einstellungen` im Admin-Bereich (wirkt sofort). |
+| `ADMIN_USER` | nein (`admin`) | Benutzername des Admins, wird nur beim allerersten Start gelesen. |
+| `ADMIN_PASSWORD` | nein | Startpasswort, wird **nur beim allerersten Start** gelesen. Leer = Standard `admin`. In beiden Faellen muss das Passwort bei der ersten Anmeldung geaendert werden. Danach wird der Wert ignoriert. |
 | `SESSION_SECRET` | empfohlen | Geheimnis zum Signieren der Session-Cookies |
 | `PORT` | nein (3005) | Port, auf dem die App lauscht |
 | `BASE_URL` | ja fuer QR-Codes | Oeffentliche URL der App (z.B. `https://fotos.example.com`), wird zur Generierung der QR-Codes/Gast-Links verwendet. Aenderbar ueber `/admin/einstellungen`; erfordert danach einen manuellen Container-Neustart (`docker compose restart`), damit neue QR-Codes die neue Domain verwenden. |
@@ -119,17 +121,50 @@ selbst liegt nach der Erstmigration nicht mehr in `.env`, sondern gehasht in
 `data/admin-config.json` (ebenfalls nicht in Git, da `data/` in `.gitignore`
 steht).
 
+## Erste Anmeldung
+
+Ohne `ADMIN_PASSWORD` gilt beim ersten Start der Zugang **admin / admin**. Die
+Anmeldeseite zeigt ihn an, solange er gilt. Nach der Anmeldung ist nur die Seite
+„Eigenes Passwort festlegen“ erreichbar (serverseitig erzwungen). Ein selbst
+gewaehltes Passwort wird nie angezeigt.
+
+**Sicherheitshinweis:** Bis zur ersten Anmeldung kennt jeder diesen Zugang. Gleich
+nach der Installation anmelden oder vorher `ADMIN_PASSWORD` setzen; die App
+nicht ins Internet freigeben, bevor das Passwort geaendert ist.
+
+## Betrieb im Internet
+
+- **HTTPS** ueber einen Reverse Proxy (z. B. Nginx Proxy Manager) und `TRUST_PROXY=true`,
+  `BASE_URL` mit `https://`. Nur dann sind Client-Adresse, Secure-Cookie und HSTS korrekt.
+- Der App-Port (3005) sollte nur fuer den Proxy erreichbar sein, nicht direkt aus dem Internet.
+- **2FA** fuer den Admin einrichten und bei Bedarf erzwingen (Einstellungen → Sicherheit).
+- Optional den Admin-Bereich auf das eigene Netz oder VPN begrenzen
+  (Einstellungen → „Admin-Bereich nur aus diesen Netzen“). Die Gaeste-Seiten bleiben erreichbar.
+- Anmeldung ohne Passwort aus einem Netz nur fuer ein vertrauenswuerdiges Heimnetz
+  und nur mit `TRUST_PROXY=true` hinter einem Proxy, der den Port nicht nach aussen oeffnet.
+- Anmeldeversuche sind begrenzt (10 Fehlversuche je 15 Minuten und Adresse);
+  Anmeldungen, Fehlversuche und Sicherheitsaenderungen stehen (ohne Passwoerter) in `data/audit.log`.
+- Sicherheits-Header inkl. Content-Security-Policy (nur eigene Skripte) sind gesetzt.
+- Sitzungen liegen im Arbeitsspeicher: nach einem Neustart muessen sich alle neu anmelden.
+
+## Tests
+
+`node --test test/auth.test.js` startet eine eigene Instanz mit temporaerem Datenordner
+(nie die echten Daten) und prueft Erstzugang, Pflichtwechsel, Netzregeln und Anmeldebegrenzung.
+
 ## Admin-Passwort & Domain aendern
 
 Im Admin-Bereich unter **Einstellungen** (`/admin/einstellungen`, Menuepunkt im
 Dashboard):
 
 - **Admin-Passwort aendern**: aktuelles Passwort bestaetigen, neues Passwort
-  (mind. 8 Zeichen) zweimal eingeben. Wird sofort wirksam, kein Neustart
-  noetig. Beim allerersten Start der App wird automatisch das bestehende
-  `ADMIN_PASSWORD` aus der `.env` gehasht uebernommen (Migration nach
-  `data/admin-config.json`); ab diesem Zeitpunkt ist der `.env`-Wert
-  bedeutungslos.
+  (mind. 10 Zeichen, nicht leicht zu erraten) zweimal eingeben. Wird sofort
+  wirksam, kein Neustart noetig; alle anderen offenen Admin-Sitzungen werden
+  beendet.
+- **Sicherheit**: Dauer des Angemeldet-Bleibens (nur Sitzung, 1/3/6/9/12 Monate),
+  Admin-Bereich nur aus bestimmten Netzen, Admin-Bereich ohne Anmeldung aus einem
+  vertrauenswuerdigen Heimnetz, 2FA erzwingen. Jede Aenderung verlangt das
+  aktuelle Passwort.
 - **Basis-URL/Domain aendern**: Wert wird in die `.env` geschrieben (bestehende
   andere Variablen bleiben erhalten). Danach erscheint ein Hinweis, dass ein
   manueller Container-Neustart (`docker compose restart`) noetig ist, damit
@@ -167,7 +202,7 @@ Backups werden nicht automatisch geloescht/rotiert – bei Bedarf manuell im
   Zufallsgeheimnis unter `data/.session-secret` statt eines festen Standardwerts.
 - Admin-Login erneuert die Session-ID; Passwortversuche per Link (`?pwd=`) sind
   begrenzt und werden zeitkonstant verglichen; Sicherheits-Header
-  (`nosniff`, `X-Frame-Options`, `Referrer-Policy`), Cookie `secure` automatisch bei HTTPS.
+  (`nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Content-Security-Policy`), Cookie `secure` automatisch bei HTTPS.
 - Bilder, die nicht verarbeitet werden koennen (z.B. HEIC ohne Decoder), werden mit
   Hinweis abgelehnt statt unbrauchbar gespeichert. Das Upload-Formular bietet kein
   HEIC an, damit iPhones automatisch JPG senden.
@@ -190,7 +225,7 @@ EventSnap collects guest photos at events: share a QR code, guests upload from t
 ## Container-Image und Unraid
 
 Image: `ghcr.io/homelab-solutions/photo-upload-privat`, Daten unter `/app/data`, Unraid-Vorlage: `templates/photo-upload-privat.xml`.
-`ADMIN_PASSWORD` ist beim ersten Start erforderlich, `BASE_URL` muss die Adresse für die Gäste sein.
+Erstzugang beim ersten Start: **admin / admin** (Passwortwechsel wird erzwungen; alternativ `ADMIN_PASSWORD` setzen). `BASE_URL` muss die Adresse für die Gäste sein.
 
 **Start:** Container mit Port 3005 (Weboberfläche) und dem Datenordner `/app/data` anlegen. Der Container passt die Besitzer des Datenordners an `PUID`/`PGID` an (Standard 99:100) und läuft danach als diese Benutzer-ID.
 
