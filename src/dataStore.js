@@ -10,7 +10,7 @@
 const path = require('path');
 const fs = require('fs-extra');
 const { v4: uuid } = require('uuid');
-const { EVENTS_DIR, BACKUPS_DIR, ADMIN_CONFIG_PATH, ENV_PATH } = require('./config');
+const { EVENTS_DIR, BACKUPS_DIR, ADMIN_CONFIG_PATH, BACKUPS_JE_EVENT } = require('./config');
 const { readJson, updateJson, invalidate } = require('./utils/jsonFile');
 
 // Pfadbausteine werden hier erzwungen, damit nie ein Pfad ausserhalb von data/ entsteht
@@ -56,38 +56,6 @@ async function getAdminConfig() {
 
 async function saveAdminConfig(data) {
   return updateJson(ADMIN_CONFIG_PATH, null, () => data);
-}
-
-// ---------- .env-Datei (nur fuer einzelne, gezielt gesetzte Werte wie BASE_URL) ----------
-
-async function setEnvValue(key, value) {
-  return enqueueEnvWrite(async () => {
-    let content = '';
-    try {
-      content = await fs.readFile(ENV_PATH, 'utf8');
-    } catch (err) {
-      if (err.code !== 'ENOENT') throw err;
-    }
-    const lines = content.length ? content.split(/\r?\n/) : [];
-    let found = false;
-    const updated = lines.map((line) => {
-      if (line.startsWith(`${key}=`)) {
-        found = true;
-        return `${key}=${value}`;
-      }
-      return line;
-    });
-    while (updated.length && updated[updated.length - 1] === '') updated.pop();
-    if (!found) updated.push(`${key}=${value}`);
-    await fs.writeFile(ENV_PATH, `${updated.join('\n')}\n`, 'utf8');
-  });
-}
-
-let envWriteQueue = Promise.resolve();
-function enqueueEnvWrite(task) {
-  const next = envWriteQueue.then(task, task);
-  envWriteQueue = next.catch(() => {});
-  return next;
 }
 
 // ---------- Events ----------
@@ -270,18 +238,27 @@ async function getEventStats(eventId) {
 async function backupEvent(eventId) {
   await fs.ensureDir(BACKUPS_DIR);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const dest = path.join(BACKUPS_DIR, `${eventId}_${stamp}`);
+  const dest = path.join(BACKUPS_DIR, `${pruefeId(eventId)}_${stamp}`);
   await fs.copy(eventDir(eventId), dest);
   await updateEvent(eventId, {
     backup: { ...(await getEvent(eventId)).backup, lastBackupAt: new Date().toISOString() },
   });
+  await alteSicherungenEntfernen(eventId);
   return dest;
+}
+
+// Nur die neuesten Kopien je Event behalten (sonst laeuft die Platte voll)
+async function alteSicherungenEntfernen(eventId, behalten = BACKUPS_JE_EVENT) {
+  const praefix = `${pruefeId(eventId)}_`;
+  const namen = (await fs.readdir(BACKUPS_DIR)).filter((n) => n.startsWith(praefix) && /^[0-9a-f-]{36}_[0-9TZ-]+$/i.test(n)).sort();
+  for (const n of namen.slice(0, Math.max(0, namen.length - behalten))) {
+    await fs.remove(path.join(BACKUPS_DIR, n));
+  }
 }
 
 module.exports = {
   getAdminConfig,
   saveAdminConfig,
-  setEnvValue,
   listEvents,
   getEvent,
   createEvent,

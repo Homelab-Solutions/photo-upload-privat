@@ -7,10 +7,10 @@ const { v4: uuid } = require('uuid');
 
 const dataStore = require('../dataStore');
 const csrf = require('../middleware/csrf');
-const { validateId, requireGuestAuth, requireGuestName } = require('../middleware/auth');
+const { validateId, requireGuestAuth, requireGuestName, passwortStand } = require('../middleware/auth');
 const { loginLimiter } = require('../middleware/rateLimit');
 const { sanitizeDisplayName, makeGuestFolderName } = require('../utils/sanitize');
-const { classify } = require('../utils/fileType');
+const { classify, istVideoDatei } = require('../utils/fileType');
 const { processImage } = require('../utils/imageProcessing');
 const { uploadWindowOpen, galleryVisible } = require('../utils/eventWindows');
 const { streamZip } = require('../utils/zip');
@@ -32,7 +32,8 @@ const guestPwdLimiter = (() => {
     hit: (req) => {
       const key = `${req.ip}|${req.params.eventId}`;
       fails.set(key, [...recent(key), Date.now()]);
-      if (fails.size > 5000) fails.clear();
+      // Alte Eintraege entfernen statt alles zu leeren (sonst liesse sich die Sperre durch Fluten aufheben)
+      if (fails.size > 5000) for (const k of fails.keys()) if (!recent(k).length) fails.delete(k);
     },
   };
 })();
@@ -46,6 +47,27 @@ router.use(async (req, res, next) => {
     }
   }, req.params.eventId);
 });
+
+router.param('photoId', validateId);
+
+function gesperrt(res, message) {
+  return res.status(403).render('error', { title: 'Nicht verfügbar', message });
+}
+
+// Archivierte Events sind fuer Gaeste geschlossen (kein Upload, keine Galerie)
+function nichtArchiviert(req, res, next) {
+  if (req.event.archived) return gesperrt(res, 'Dieses Event ist archiviert. Bitte wende dich an den Gastgeber.');
+  next();
+}
+
+// Medien, Likes und Downloads nur, solange die Galerie sichtbar ist (gleiche Regel wie /gallery)
+function galerieOffen(req, res, next) {
+  if (req.event.archived || !galleryVisible(req.event)) {
+    if (req.accepts(['html', 'json']) === 'json') return res.status(403).json({ error: 'Die Galerie ist derzeit nicht freigeschaltet.' });
+    return gesperrt(res, 'Die Galerie ist derzeit nicht freigeschaltet.');
+  }
+  next();
+}
 
 async function loadEvent(req, res, next) {
   const event = await dataStore.getEvent(req.params.eventId);
@@ -86,13 +108,15 @@ router.get('/', async (req, res) => {
     }
     if (passwordMatches(pwd, req.event.password)) {
       gs.authenticated = true;
+      gs.pwStand = passwortStand(req.event);
       return res.redirect(`/e/${req.event.id}`);
     }
     guestPwdLimiter.hit(req);
     return res.render('guest/login', { error: 'Falsches Passwort.', prefillPwd: '' });
   }
 
-  if (!gs.authenticated) {
+  if (!gs.authenticated || gs.pwStand !== passwortStand(req.event)) {
+    delete req.session.events[req.event.id];
     return res.render('guest/login', { error: null, prefillPwd: '' });
   }
   if (!gs.guestName) {
@@ -106,6 +130,7 @@ router.post('/login', loginLimiter, csrf.verifyToken, (req, res) => {
   const { password } = req.body;
   if (passwordMatches(password, req.event.password)) {
     gs.authenticated = true;
+    gs.pwStand = passwortStand(req.event);
     return res.redirect(`/e/${req.event.id}`);
   }
   return res.render('guest/login', { error: 'Falsches Passwort.', prefillPwd: '' });
@@ -168,7 +193,7 @@ const upload = multer({
   },
 });
 
-router.get('/upload', requireGuestName, (req, res) => {
+router.get('/upload', requireGuestName, nichtArchiviert, (req, res) => {
   const open = uploadWindowOpen(req.event);
   res.render('guest/upload', {
     open,
@@ -185,6 +210,7 @@ async function discardUploadedFiles(req) {
 router.post(
   '/upload',
   requireGuestName,
+  nichtArchiviert,
   // Zeitfenster vor dem Speichern pruefen, damit nichts auf die Platte gelangt
   (req, res, next) => {
     if (uploadWindowOpen(req.event)) return next();
@@ -227,6 +253,12 @@ router.post(
       if (file.size > maxBytes) {
         await fs.remove(file.path).catch(() => {});
         errors.push(`${file.originalname}: zu groß (max. ${info.type === 'image' ? MAX_UPLOAD_SIZE_IMAGE_MB : MAX_UPLOAD_SIZE_VIDEO_MB} MB).`);
+        continue;
+      }
+
+      if (info.type === 'video' && !(await istVideoDatei(file.path))) {
+        await fs.remove(file.path).catch(() => {});
+        errors.push(`${file.originalname}: kein gültiges Video (erlaubt sind MP4 und MOV).`);
         continue;
       }
 
@@ -285,7 +317,7 @@ function shuffle(arr) {
   return a;
 }
 
-router.get('/gallery', requireGuestName, async (req, res) => {
+router.get('/gallery', requireGuestName, nichtArchiviert, async (req, res) => {
   const now = new Date();
   const win = req.event.visibilityWindow || {};
   if (win.start && now < new Date(win.start)) {
@@ -312,7 +344,7 @@ router.get('/gallery', requireGuestName, async (req, res) => {
   });
 });
 
-router.post('/photos/:photoId/like', requireGuestName, csrf.verifyToken, async (req, res) => {
+router.post('/photos/:photoId/like', requireGuestName, galerieOffen, csrf.verifyToken, async (req, res) => {
   const photo = await dataStore.getPhoto(req.event.id, req.params.photoId);
   if (!photo || photo.status !== 'approved') {
     return res.status(404).json({ error: 'Foto nicht gefunden.' });
@@ -324,7 +356,7 @@ router.post('/photos/:photoId/like', requireGuestName, csrf.verifyToken, async (
 
 // ---------- Medien ausliefern ----------
 
-router.get('/media/:photoId/:variant(thumb|original)', requireGuestName, async (req, res) => {
+router.get('/media/:photoId/:variant(thumb|original)', requireGuestName, galerieOffen, async (req, res) => {
   const photo = await dataStore.getPhoto(req.event.id, req.params.photoId);
   if (!photo || photo.status !== 'approved') return res.status(404).end();
 
@@ -337,7 +369,7 @@ router.get('/media/:photoId/:variant(thumb|original)', requireGuestName, async (
   return res.sendFile(path.join(paths.originalDir(photo.guestFolder), paths.safeFile(photo.storedFilename)));
 });
 
-router.get('/photos/:photoId/download', requireGuestName, async (req, res) => {
+router.get('/photos/:photoId/download', requireGuestName, galerieOffen, async (req, res) => {
   const photo = await dataStore.getPhoto(req.event.id, req.params.photoId);
   if (!photo || photo.status !== 'approved') return res.status(404).end();
   const paths = dataStore.paths(req.event.id);
@@ -360,7 +392,7 @@ function uniqueArcNames(photos) {
   });
 }
 
-router.post('/download-zip', requireGuestName, csrf.verifyToken, async (req, res) => {
+router.post('/download-zip', requireGuestName, galerieOffen, csrf.verifyToken, async (req, res) => {
   // Formular-Post liefert bei genau einer Auswahl einen String, JSON ein Array
   const raw = req.body.photoIds;
   const ids = (Array.isArray(raw) ? raw : [raw]).filter((v) => typeof v === 'string');
@@ -376,7 +408,7 @@ router.post('/download-zip', requireGuestName, csrf.verifyToken, async (req, res
   await streamZip(res, `${req.event.name.replace(/[^a-z0-9]+/gi, '_')}_auswahl.zip`, files);
 });
 
-router.get('/download-all', requireGuestName, async (req, res) => {
+router.get('/download-all', requireGuestName, galerieOffen, async (req, res) => {
   const approved = await dataStore.getPhotosByEvent(req.event.id, { status: 'approved' });
   if (!approved.length) return res.status(400).send('Es gibt noch keine freigegebenen Fotos.');
 

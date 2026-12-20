@@ -10,10 +10,26 @@
   <h1>Einstellungen</h1>
 
   <div class="card mt-2 stack">
+    <h2 class="mt-0" style="font-size:1.1rem;">Darstellung</h2>
+    <p class="text-muted text-sm mt-0">Design für Admin-Bereich und Anmeldung. Wird in diesem Browser gespeichert. Die Event-Seiten der Gäste behalten ihre Vorlage.</p>
+    <fieldset class="thema-wahl" style="border:0;padding:0;margin:0;">
+      <legend class="sr-only">Design</legend>
+      <label><input type="radio" name="thema" value="auto"><span class="muster" style="background:linear-gradient(90deg,#f6f5f3 50%,#17140f 50%);"></span>Automatisch</label>
+      <label><input type="radio" name="thema" value="hell"><span class="muster" style="background:#f6f5f3;"></span>Hell</label>
+      <label><input type="radio" name="thema" value="dunkel"><span class="muster" style="background:#17140f;"></span>Dunkel</label>
+      <label><input type="radio" name="thema" value="dunkelkammer"><span class="muster" style="background:#5a1a14;"></span>Dunkelkammer</label>
+      <label><input type="radio" name="thema" value="salbei"><span class="muster" style="background:#b9cbb6;"></span>Salbei</label>
+    </fieldset>
+  </div>
+
+  <div class="card mt-2 stack">
     <h2 class="mt-0" style="font-size:1.1rem;">Domain / Basis-URL</h2>
     <p class="text-muted text-sm mt-0">Wird zur Erzeugung der QR-Codes und Gast-Links verwendet.</p>
     <% if (domainError) { %>
       <div class="alert alert-error"><%= domainError %></div>
+    <% } %>
+    <% if (domainSaved) { %>
+      <div class="alert alert-success">Gespeichert. Neue QR-Codes und Gast-Links verwenden die Adresse sofort.</div>
     <% } %>
     <form method="POST" action="/admin/einstellungen/domain">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -93,11 +109,21 @@
     <h2 class="mt-0" style="font-size:1.1rem;">Zwei-Faktor-Anmeldung (2FA)</h2>
     <% if (tfa.error) { %><div class="alert alert-error"><%= tfa.error %></div><% } %>
     <% if (tfa.codes) { %>
-      <div class="alert alert-success">2FA ist aktiv.</div>
+      <div class="alert alert-success"><%= tfa.neu ? 'Die neuen Wiederherstellungscodes gelten ab sofort, die alten nicht mehr.' : '2FA ist aktiv.' %></div>
       <p><strong>Wiederherstellungscodes</strong>: Jeder Code gilt einmal. Jetzt notieren, sie werden nicht noch einmal angezeigt.</p>
       <pre><%= tfa.codes.join('\n') %></pre>
     <% } else if (tfa.on) { %>
-      <p>2FA ist <strong>aktiv</strong>. Nach dem Passwort wird ein Code aus der Authenticator-App verlangt.</p>
+      <p>2FA ist <strong>aktiv</strong>. Nach dem Passwort wird ein Code aus der Authenticator-App verlangt.
+        <% if (typeof tfa.rest === 'number') { %>Noch <strong><%= tfa.rest %></strong> unbenutzte Wiederherstellungscodes.<% } %></p>
+      <details class="card-flat">
+        <summary>Neue Wiederherstellungscodes erzeugen</summary>
+        <form method="POST" action="/admin/einstellungen/2fa/codes" class="stack mt-2">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="field"><label for="codesPass">Passwort</label><input type="password" id="codesPass" name="password" required autocomplete="current-password"></div>
+          <div class="field"><label for="codesCode">Code aus der App</label><input id="codesCode" name="code" required autocomplete="one-time-code" inputmode="numeric"></div>
+          <button type="submit" class="btn">Neue Codes erzeugen</button>
+        </form>
+      </details>
       <form method="POST" action="/admin/einstellungen/2fa/ausschalten" class="stack">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="field"><label for="tfaPass">Passwort</label><input type="password" id="tfaPass" name="password" required autocomplete="current-password"></div>
@@ -107,7 +133,7 @@
     <% } else if (tfa.setup) { %>
       <p>1. Authenticator-App öffnen (z. B. Aegis, Google oder Microsoft Authenticator) und scannen:</p>
       <img src="<%= tfa.setup.qr %>" alt="QR-Code für die Authenticator-App" width="220" height="220">
-      <p>Oder den Schlüssel eintragen: <code><%= tfa.setup.geheimnis %></code></p>
+      <p>Oder den Schlüssel von Hand eintragen: <code class="schluessel" data-geheimnis="<%= tfa.setup.geheimnis %>"><%= tfa.setup.geheimnis.replace(/(.{4})/g, '$1 ').trim() %></code></p>
       <form method="POST" action="/admin/einstellungen/2fa/aktivieren" class="stack">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="field"><label for="tfaCode">2. Den 6-stelligen Code aus der App eingeben</label><input id="tfaCode" name="code" required autofocus autocomplete="one-time-code" inputmode="numeric"></div>
@@ -120,17 +146,4 @@
   </div>
 </div>
 
-<% if (domainSaved) { %>
-<div class="modal-backdrop open" id="restart-modal">
-  <div class="modal-box">
-    <h3 class="mt-0">Neustart erforderlich</h3>
-    <p class="mb-0">Diese Änderung erfordert einen manuellen Neustart des Containers
-      (z.B. <code>docker compose restart</code>), damit die neue Domain für QR-Codes
-      wirksam wird.</p>
-    <button type="button" class="btn btn-primary mt-2" data-close-modal="restart-modal">Verstanden</button>
-  </div>
-</div>
-<% } %>
-
-<script src="/js/settings.js"></script>
 <%- include('../partials/foot') %>

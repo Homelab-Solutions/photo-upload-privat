@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.4.0 - 2026-12-20
+
+- Sicherheit: Bilder, Downloads und Likes sind für Gäste nach Ende der Galerie-Zeit gesperrt (vorher nur die Galerieseite, direkte Links funktionierten weiter).
+- Sicherheit: archivierte Events sind für Gäste geschlossen (kein Upload, keine Galerie); vorher hatte „archiviert“ keine Wirkung.
+- Sicherheit: geändertes Event-Passwort meldet bisherige Gäste ab.
+- Sicherheit: Videos werden am Dateiinhalt geprüft (MP4/MOV), nicht nur an der Endung.
+- Sicherheit: Basis-URL wird streng geprüft (keine Steuerzeichen, keine Zugangsdaten) und nicht mehr in die `.env` geschrieben.
+- Sicherheit: Sicherungs-Intervall auf 1–720 Stunden begrenzt (sehr große Werte lösten Sicherungen im Millisekundentakt aus); Sperre bei falschen Gast-Passwörtern lässt sich nicht mehr durch Fluten zurücksetzen. `.env.example`: `TRUST_PROXY=false`.
+- Anmeldungen liegen jetzt unter `data/sitzungen/` statt im Arbeitsspeicher: „Angemeldet bleiben“ überlebt Neustarts und Updates, abgelaufene Sitzungen werden aufgeräumt.
+- Basis-URL aus den Einstellungen gilt sofort (kein Neustart mehr) und bleibt bei Updates erhalten.
+- 2FA: Wiederherstellungscodes lassen sich neu erzeugen, Anzahl der übrigen Codes wird angezeigt, Schlüssel gut lesbar in Vierergruppen.
+- Neue Designs für Admin-Bereich und Anmeldung: Automatisch, Hell, Dunkel, Dunkelkammer, Salbei (Einstellungen → Darstellung); Serifen-Überschriften, ruhige Einblendung (aus bei reduzierter Bewegung).
+- Gesamtsicherung mit Prüfen und Wiederherstellen: `node src/werkzeuge/sicherung.js erstellen|liste|wiederherstellen`. Automatische Event-Kopien: die letzten 5 bleiben.
+- Schneller: Antworten werden komprimiert (gzip), Erstladung der Anmeldeseite mit Skripten und Stilen −69 %. Beispielbilder verkleinert.
+- README neu geschrieben, neue Beispielbilder (Admin-Bereich, Designs, Telefon), App-Symbol als Favicon. Neue Tests (Gäste-Zugriff, Uploads, Sicherung, Kontrast).
+
 ## 1.3.1 - 2026-12-18
 
 - Sicherheit: `archiver` auf Version 8 und `minimatch` per `overrides` auf 11 aktualisiert (behebt die Funde bei `glob`/`minimatch`); ZIP-Download unverändert getestet. Basis-Image jetzt Node 26 (aktuelle LTS).

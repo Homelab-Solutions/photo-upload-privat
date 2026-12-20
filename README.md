@@ -1,246 +1,102 @@
 # EventSnap
 
-Moderne, responsive Web-App zum Sammeln und Teilen von Gaeste-Fotos bei Feiern
-(Hochzeit, Geburtstag, Firmenevent, ...). Multi-Event-faehig, JSON-basiert
-(keine SQL-Datenbank), Docker-deploybar.
+Gäste-Fotos bei Feiern einsammeln: Du legst ein Event an und teilst einen QR-Code. Die Gäste laden Fotos und Videos vom Handy hoch, du gibst sie frei, alle sehen sie in einer gemeinsamen Galerie. Läuft auf dem eigenen Server, ohne SQL-Datenbank (JSON-Dateien), als Docker-Container.
 
 ![Galerie](docs/screenshots/01-galerie.png)
 
-## Features
+## Funktionen
 
-- Admin-Dashboard: Events anlegen/bearbeiten/loeschen, QR-Code + Link pro Event
-- Globale Admin-Einstellungen (`/admin/einstellungen`): Basis-URL/Domain aendern
-  (Hinweis auf noetigen manuellen Neustart) sowie Admin-Passwort aendern (wirkt
-  sofort, kein Neustart noetig)
-- 8 Design-Templates, pro Event waehlbar: Elegante Hochzeit, Froehliche
-  Geburtstagsparty, Firmenevent, Modern & Minimalistisch, Rustikales Fest,
-  Bunte Party, Bordeaux & Gold, Petrol & Koralle
-- Gast-Zugang per Link/QR-Code + Einmalpasswort, danach Namenserfassung (Session/Cookie)
-- Foto-/Video-Upload (Mehrfachauswahl, Drag&Drop, Fortschrittsbalken), serverseitige
-  Komprimierung + Thumbnail-Erstellung (sharp)
-- Foto-Moderation gruppiert nach Gast, Freigeben/Ablehnen/Loeschen (einzeln oder in Bulk)
-- Gaeste-Galerie mit Like-Funktion (ein Like pro Gast, umschaltbar), Grossansicht mit Pfeil-/Wischnavigation, Einzel-/Mehrfach-/Gesamt-Download als ZIP
-- Anonymitaets-Schalter (Uploader-Namen anzeigen oder verbergen)
-- Upload- und Sichtbarkeits-Zeitfenster unabhaengig voneinander konfigurierbar
-- Optionales automatisches Backup pro Event (konfigurierbares Intervall)
+- **Events** mit QR-Code und Link samt Einmalpasswort; Zeitfenster für Upload und Galerie; Event archivieren (dann für Gäste geschlossen).
+- **Upload** vom Handy: Mehrfachauswahl, Fortschrittsbalken, Bilder werden verkleinert und mit Vorschaubild gespeichert. Erlaubt: JPG, PNG, HEIC, WEBP, MP4, MOV (Videos werden am Dateiinhalt geprüft).
+- **Moderation** nach Gast gruppiert: freigeben, ablehnen, löschen, einzeln oder mehrere.
+- **Galerie** für Gäste: Likes (eins pro Gast), Großansicht mit Wischen, Download einzeln, Auswahl oder alles als ZIP. Uploader-Namen ein- oder ausblendbar.
+- **8 Event-Designs** für die Gäste-Seiten (Hochzeit, Geburtstag, Firmenevent, …).
+- **5 Designs für den Admin-Bereich:** Automatisch, Hell, Dunkel, Dunkelkammer, Salbei (Einstellungen → Darstellung).
+- **Sicherheit:** Erstzugang admin/admin mit Pflichtwechsel, 2FA (QR-Code, Schlüssel als Text, Wiederherstellungscodes), Netz-Regeln, einstellbares Angemeldet-Bleiben, Anmeldebegrenzung, Audit-Log.
+- **Sicherung:** automatische Kopien je Event (die letzten 5 bleiben) und Gesamtsicherung mit Wiederherstellen per Befehl.
 
-## Screenshots
-
-| Ansicht | Beschreibung |
-|---|---|
-| ![Galerie](docs/screenshots/01-galerie.png) | Galerie eines Events (Beispieldaten) im Design „Elegante Hochzeit“: freigegebene Fotos mit Uploader-Namen, Likes, Auswahl und Download. |
-| ![Events](docs/screenshots/02-admin-events.png) | Admin-Übersicht: mehrere Events mit Design, Uploads, Freigaben, Gästen und Speicherbedarf. |
-| ![Event mit QR-Code](docs/screenshots/03-admin-event-qr.png) | Event bearbeiten: Gast-Link, QR-Code, Statistik, ZIP-Download, Sicherung und Einstellungen. |
-| ![Moderation](docs/screenshots/04-admin-moderation.png) | Moderation: Uploads nach Gast gruppiert, Filter nach Status, Freigeben, Ablehnen, Löschen. |
-| ![Gast-Ansichten mobil](docs/screenshots/05-gast-mobil.png) | Gast auf dem Handy: Event-Passwort, Auswahl „Hochladen“ oder „Galerie“, Upload-Seite, Galerie. |
-| ![Galerie Geburtstag](docs/screenshots/06-galerie-geburtstag.png) | Galerie im Design „Fröhliche Geburtstagsparty“. |
-| ![Erstzugang](docs/screenshots/07-erstzugang.png) | Anmeldung: beim ersten Start gilt der Erstzugang admin/admin, danach muss ein eigenes Passwort gesetzt werden. |
-| ![Sicherheit](docs/screenshots/08-admin-sicherheit.png) | Einstellungen: Passwort, Sicherheit (Cookie-Dauer, Netze, 2FA-Pflicht) und Zwei-Faktor-Anmeldung. |
-
-Die Screenshots zeigen eine eigens angelegte Demo-Instanz mit erfundenen Events und Gästen. Die Bilder in den Galerien sind selbst erzeugte Grafiken (per Skript gezeichnet: Ballons, Torten, Lichterketten, Landschaften), keine Fotos und keine Personen. Fremde Logos kommen nicht vor.
-
-## Bedienung
-
-1. Unter `/admin` mit dem Admin-Passwort anmelden.
-2. **Neues Event**: Name, Design-Template und Einmalpasswort für Gäste festlegen, optional Zeitfenster und Backup.
-3. Auf der Event-Seite Link oder QR-Code an die Gäste geben.
-4. Gäste öffnen den Link, geben ihren Namen an, wählen **Fotos hochladen** und senden ihre Dateien.
-5. Unter **Fotos moderieren** Uploads auswählen und **Freigeben**, **Ablehnen** oder **Löschen**.
-6. Freigegebene Fotos erscheinen in der Galerie; Gäste liken und laden herunter. Admin: **Alle Fotos als ZIP**.
-
-## Fehlersuche
-
-- QR-Code zeigt falsche Adresse: `BASE_URL` unter Einstellungen setzen und `docker compose restart` ausführen.
-- Gäste sehen keine Fotos: Uploads müssen erst freigegeben werden; Sichtbarkeits-Zeitfenster des Events prüfen.
-- Upload wird abgelehnt: erlaubte Formate JPG, PNG, HEIC, WEBP, MP4, MOV und Größenlimits (`MAX_UPLOAD_SIZE_IMAGE/VIDEO`) beachten.
-- Hinter einem Reverse Proxy: `TRUST_PROXY=true` setzen.
-
-## Architektur
-
-Sämtliche Datenzugriffe (Events, Fotos, Metadaten, Likes, globale
-Admin-Konfiguration, `.env`-Werte wie `BASE_URL`) laufen ausschliesslich ueber
-`src/dataStore.js`. Routen und Views greifen nie direkt auf das Dateisystem zu,
-sondern nur ueber die dort exportierten Funktionen (`getEvent`, `addPhoto`,
-`updatePhotoStatus`, `getPhotosByEvent`, `getAdminConfig`, `setEnvValue`, ...).
-Dadurch kann das Speicher-Backend spaeter (z.B. gegen eine SQL-Datenbank)
-ausgetauscht werden, ohne Routen/Views anzufassen. Aktuell: reine JSON-Dateien
-pro Event unter `data/events/{id}/`. Die Passwort-Hashing-Logik selbst liegt in
-`src/adminAuth.js`, das ausschliesslich ueber `dataStore.js` persistiert.
-
-```
-data/
-  admin-config.json     Globale Admin-Konfiguration (u.a. gehashtes Admin-Passwort)
-  events/{event-id}/
-    config.json        Event-Settings
-    metadata.json       Foto-Metadaten (Uploader, Zeitstempel, Status, Likes)
-    uploads/{guest-folder}/original/   Originaldateien (komprimiert)
-    uploads/{guest-folder}/thumbs/     Thumbnails
-  backups/{event-id}_{timestamp}/      Backups (optional, siehe unten)
-```
-
-Das Admin-Passwort wird ausschliesslich in `data/admin-config.json` verwaltet
-(bcrypt-Hash, ueber `src/adminAuth.js` + `src/dataStore.js`). Beim allerersten Start
-entsteht der Erstzugang (siehe Abschnitt "Erste Anmeldung").
-
-## Setup (lokal ohne Docker)
+## Schnellstart
 
 ```bash
-npm install
-cp .env.example .env   # Werte anpassen, siehe unten
-npm start
-```
-
-Die App lauscht danach auf `0.0.0.0:$PORT` (Standard 3005).
-
-## Setup (Docker)
-
-```bash
-cp .env.example .env   # Werte anpassen
+cp .env.example .env          # Werte anpassen, siehe unten
 docker compose up -d --build
 ```
 
-Volume `./data` wird nach `/app/data` gemountet und enthaelt alle Events, Fotos
-und Backups persistent.
+Dann `http://<server>:3005/admin` öffnen und mit **admin / admin** anmelden. Danach muss sofort ein eigenes Passwort gesetzt werden. Die Anmeldeseite zeigt den Erstzugang nur, solange er gilt. Die App erst ins Internet freigeben, wenn das Passwort geändert ist.
 
-## Umgebungsvariablen (.env)
+Ohne Docker: `npm ci && npm start` (Node.js 22.12 oder neuer).
 
-| Variable | Pflicht | Beschreibung |
+## Bedienung
+
+1. **Neues Event**: Name, Design und Einmalpasswort für Gäste, optional Zeitfenster und automatische Sicherung.
+2. Auf der Event-Seite Link oder QR-Code an die Gäste geben.
+3. Gäste öffnen den Link, geben ihren Namen an und laden hoch.
+4. Unter **Fotos moderieren** freigeben. Freigegebene Fotos erscheinen in der Galerie.
+
+Wird das Event-Passwort geändert, müssen sich Gäste neu anmelden. Nach dem Ende der Galerie-Zeit oder bei archivierten Events sind Galerie, Bilder und Downloads für Gäste gesperrt.
+
+## Einstellungen
+
+**In der Oberfläche** (`/admin/einstellungen`): Darstellung, Basis-URL für QR-Codes (gilt sofort, gespeichert unter `data/`), Admin-Passwort, Sicherheit (Angemeldet bleiben: nur Sitzung oder 1/3/6/9/12 Monate; Admin-Bereich nur aus bestimmten Netzen; Anmeldung ohne Passwort aus einem Heimnetz; 2FA erzwingen), Zwei-Faktor-Anmeldung.
+
+**Umgebungsvariablen** (`.env`):
+
+| Variable | Standard | Bedeutung |
 |---|---|---|
-| `ADMIN_USER` | nein (`admin`) | Benutzername des Admins, wird nur beim allerersten Start gelesen. |
-| `ADMIN_PASSWORD` | nein | Startpasswort, wird **nur beim allerersten Start** gelesen. Leer = Standard `admin`. In beiden Faellen muss das Passwort bei der ersten Anmeldung geaendert werden. Danach wird der Wert ignoriert. |
-| `SESSION_SECRET` | empfohlen | Geheimnis zum Signieren der Session-Cookies |
-| `PORT` | nein (3005) | Port, auf dem die App lauscht |
-| `BASE_URL` | ja fuer QR-Codes | Oeffentliche URL der App (z.B. `https://fotos.example.com`), wird zur Generierung der QR-Codes/Gast-Links verwendet. Aenderbar ueber `/admin/einstellungen`; erfordert danach einen manuellen Container-Neustart (`docker compose restart`), damit neue QR-Codes die neue Domain verwenden. |
-| `MAX_UPLOAD_SIZE_IMAGE` | nein (20) | Max. Bildgroesse in MB |
-| `MAX_UPLOAD_SIZE_VIDEO` | nein (100) | Max. Videogroesse in MB |
-| `TRUST_PROXY` | nein | Auf `true` setzen, wenn die App hinter einem Reverse Proxy laeuft |
+| `ADMIN_USER` | `admin` | Benutzername, nur beim allerersten Start gelesen |
+| `ADMIN_PASSWORD` | leer | Startpasswort, nur beim allerersten Start; leer = `admin`. Wechsel wird immer erzwungen |
+| `SESSION_SECRET` | zufällig | Geheimnis für Cookies und 2FA-Verschlüsselung; leer = wird einmalig unter `data/.session-secret` erzeugt |
+| `BASE_URL` | `http://localhost:3005` | Adresse für die Gäste (QR-Code); die Einstellung in der Oberfläche hat Vorrang |
+| `PORT` | `3005` | Port der App |
+| `TRUST_PROXY` | `false` | `true` nur hinter einem Reverse Proxy |
+| `MAX_UPLOAD_SIZE_IMAGE` / `MAX_UPLOAD_SIZE_VIDEO` | `20` / `100` | Höchstgröße in MB |
+| `PUID` / `PGID` | `99` / `100` | Benutzer-/Gruppen-ID im Container |
 
-Zugangsdaten stehen ausschliesslich in `.env` (nie in `docker-compose.yml` oder
-im Quellcode); `.env` ist in `.gitignore` ausgeschlossen. Das Admin-Passwort
-selbst liegt nach der Erstmigration nicht mehr in `.env`, sondern gehasht in
-`data/admin-config.json` (ebenfalls nicht in Git, da `data/` in `.gitignore`
-steht).
+## Betrieb als Container
 
-## Erste Anmeldung
+Image `ghcr.io/homelab-solutions/photo-upload-privat`, Port 3005, Daten unter `/app/data`, Unraid-Vorlage `templates/photo-upload-privat.xml`. Der Container passt die Besitzer des Datenordners an `PUID`/`PGID` an und läuft nie als root.
 
-Ohne `ADMIN_PASSWORD` gilt beim ersten Start der Zugang **admin / admin**. Die
-Anmeldeseite zeigt ihn an, solange er gilt. Nach der Anmeldung ist nur die Seite
-„Eigenes Passwort festlegen“ erreichbar (serverseitig erzwungen). Ein selbst
-gewaehltes Passwort wird nie angezeigt.
+- **Update:** neues Image ziehen und Container neu anlegen (Unraid: „Update“). Daten und Anmeldungen bleiben erhalten.
+- **Zurückrollen:** statt `:latest` eine Version angeben, z. B. `…/photo-upload-privat:v1.3.1`.
+- **Sicherung erstellen:** `docker exec <Container> node src/werkzeuge/sicherung.js erstellen` legt `data/sicherungen/eventsnap-<Zeit>.tar.gz` an (Events, Fotos, Einstellungen, 2FA, Audit-Log). Diese Datei zusätzlich außerhalb des Servers aufbewahren. Alternativ den ganzen Datenordner bei gestopptem Container kopieren.
+- **Wiederherstellen:** `docker exec <Container> node src/werkzeuge/sicherung.js wiederherstellen eventsnap-<Zeit>.tar.gz`, danach `docker restart <Container>`. Das Archiv wird vorher geprüft; der bisherige Stand bleibt unter `data/sicherungen/vorher-<Zeit>/`.
+- **Liste:** `… sicherung.js liste`.
 
-**Sicherheitshinweis:** Bis zur ersten Anmeldung kennt jeder diesen Zugang. Gleich
-nach der Installation anmelden oder vorher `ADMIN_PASSWORD` setzen; die App
-nicht ins Internet freigeben, bevor das Passwort geaendert ist.
+**Hinter einem Reverse Proxy (empfohlen fürs Internet):** HTTPS am Proxy, `TRUST_PROXY=true`, Basis-URL mit `https://`. Den Port 3005 nicht direkt ins Internet öffnen. 2FA einrichten und den Admin-Bereich bei Bedarf auf das eigene Netz begrenzen.
 
-## Betrieb im Internet
+## Notfall
 
-- **HTTPS** ueber einen Reverse Proxy (z. B. Nginx Proxy Manager) und `TRUST_PROXY=true`,
-  `BASE_URL` mit `https://`. Nur dann sind Client-Adresse, Secure-Cookie und HSTS korrekt.
-- Der App-Port (3005) sollte nur fuer den Proxy erreichbar sein, nicht direkt aus dem Internet.
-- **2FA** fuer den Admin einrichten und bei Bedarf erzwingen (Einstellungen → Sicherheit).
-- Optional den Admin-Bereich auf das eigene Netz oder VPN begrenzen
-  (Einstellungen → „Admin-Bereich nur aus diesen Netzen“). Die Gaeste-Seiten bleiben erreichbar.
-- Anmeldung ohne Passwort aus einem Netz nur fuer ein vertrauenswuerdiges Heimnetz
-  und nur mit `TRUST_PROXY=true` hinter einem Proxy, der den Port nicht nach aussen oeffnet.
-- Anmeldeversuche sind begrenzt (10 Fehlversuche je 15 Minuten und Adresse);
-  Anmeldungen, Fehlversuche und Sicherheitsaenderungen stehen (ohne Passwoerter) in `data/audit.log`.
-- Sicherheits-Header inkl. Content-Security-Policy (nur eigene Skripte) sind gesetzt.
-- Sitzungen liegen im Arbeitsspeicher: nach einem Neustart muessen sich alle neu anmelden.
+- **Passwort vergessen:** `docker exec -it <Container> node src/werkzeuge/passwort-zuruecksetzen.js "<neues Passwort>"`
+- **2FA-Gerät und Wiederherstellungscodes verloren:** `docker exec <Container> node src/werkzeuge/2fa-zuruecksetzen.js`
 
-## Tests
+Es gibt bewusst keinen E-Mail-Versand und keine Registrierung: EventSnap hat genau ein Admin-Konto, Gäste kommen nur über den Event-Link.
 
-`node --test test/auth.test.js` startet eine eigene Instanz mit temporaerem Datenordner
-(nie die echten Daten) und prueft Erstzugang, Pflichtwechsel, Netzregeln und Anmeldebegrenzung.
+## Bilder
 
-## Admin-Passwort & Domain aendern
+| Ansicht | Beschreibung |
+|---|---|
+| ![Galerie](docs/screenshots/01-galerie.png) | Galerie im Design „Elegante Hochzeit“ |
+| ![Events](docs/screenshots/02-admin-events.png) | Admin-Übersicht der Events |
+| ![Event mit QR-Code](docs/screenshots/03-admin-event-qr.png) | Event bearbeiten: Gast-Link, QR-Code, Zeitfenster, Sicherung |
+| ![Moderation](docs/screenshots/04-admin-moderation.png) | Moderation nach Gast gruppiert |
+| ![Gast mobil](docs/screenshots/05-gast-mobil.png) | Gast auf dem Handy: Passwort, Auswahl, Upload, Galerie |
+| ![Galerie Geburtstag](docs/screenshots/06-galerie-geburtstag.png) | Galerie im Design „Fröhliche Geburtstagsparty“ |
+| ![Erstzugang](docs/screenshots/07-erstzugang.png) | Anmeldung mit Erstzugang |
+| ![Einstellungen](docs/screenshots/08-admin-sicherheit.png) | Einstellungen: Darstellung, Basis-URL, Passwort, Sicherheit, 2FA |
+| ![Dunkel](docs/screenshots/09-admin-dunkel.png) | Admin-Übersicht im Design „Dunkel“ |
+| ![Telefon](docs/screenshots/10-admin-telefon-dunkel.png) | Moderation auf dem Telefon |
+| ![Dunkelkammer](docs/screenshots/11-admin-dunkelkammer.png) | Moderation im Design „Dunkelkammer“ |
 
-Im Admin-Bereich unter **Einstellungen** (`/admin/einstellungen`, Menuepunkt im
-Dashboard):
+Alle Bilder stammen aus einer Demo-Instanz mit erfundenen Events und Gästen; die „Fotos“ sind per Skript gezeichnete Grafiken, keine Personen.
 
-- **Admin-Passwort aendern**: aktuelles Passwort bestaetigen, neues Passwort
-  (mind. 10 Zeichen, nicht leicht zu erraten) zweimal eingeben. Wird sofort
-  wirksam, kein Neustart noetig; alle anderen offenen Admin-Sitzungen werden
-  beendet.
-- **Sicherheit**: Dauer des Angemeldet-Bleibens (nur Sitzung, 1/3/6/9/12 Monate),
-  Admin-Bereich nur aus bestimmten Netzen, Admin-Bereich ohne Anmeldung aus einem
-  vertrauenswuerdigen Heimnetz, 2FA erzwingen. Jede Aenderung verlangt das
-  aktuelle Passwort.
-- **Basis-URL/Domain aendern**: Wert wird in die `.env` geschrieben (bestehende
-  andere Variablen bleiben erhalten). Danach erscheint ein Hinweis, dass ein
-  manueller Container-Neustart (`docker compose restart`) noetig ist, damit
-  neu erzeugte QR-Codes/Gast-Links die neue Domain verwenden. Es erfolgt
-  **kein** automatischer Neustart.
+## Entwicklung
 
-## Betrieb hinter Reverse Proxy
+`node --test test/*.test.js` startet eigene Instanzen mit temporärem Datenordner (nie die echten Daten) und prüft Anmeldung, 2FA, Gäste-Zugriff, Uploads, Sicherung und Kontraste. Datenzugriffe laufen nur über `src/dataStore.js`.
 
-Die App aktiviert bei `TRUST_PROXY=true` intern `app.set('trust proxy', 1)`,
-damit Express Client-IP und Protokoll (`X-Forwarded-*`) korrekt auswertet.
-Empfohlener Betrieb: eigene Subdomain im Nginx Proxy Manager (oder aehnlich)
-mit HTTPS-Terminierung am Proxy, Weiterleitung an `http://<host>:3005`. Setze
-`BASE_URL` auf die oeffentliche HTTPS-Adresse, damit generierte QR-Codes und
-Gast-Links korrekt sind.
+## Support und Lizenz
 
-## Backups
-
-Pro Event im Admin-Bereich aktivierbar ("Automatisches Backup aktivieren" +
-Intervall in Stunden). Ein Backup kopiert `data/events/{id}` komplett nach
-`data/backups/{id}_{timestamp}`. Zusaetzlich kann jederzeit manuell im
-Event-Bearbeiten-Dialog ueber "Jetzt sichern" ein Backup ausgeloest werden.
-Backups werden nicht automatisch geloescht/rotiert – bei Bedarf manuell im
-`data/backups/`-Ordner aufraeumen.
-
-## Sicherheit
-
-- Datei-Uploads werden per Dateiendung auf jpg/jpeg/png/heic/heif/webp/mp4/mov
-  geprueft, Groessenlimits gelten separat fuer Bilder und Videos.
-- Login-Endpunkte (Admin + Gast-Event-Passwort) sind rate-limitiert.
-- Gaeste-Namen werden vor Anzeige/Verwendung als Ordnername bereinigt.
-- Alle zustandsaendernden Formulare sind per Session-CSRF-Token geschuetzt.
-- Event-, Foto- und Gast-IDs aus der URL werden vor jeder Dateioperation geprueft
-  (UUID bzw. `[a-z0-9-]`), damit keine Pfade wie `..` in Dateizugriffe gelangen.
-- Fehlt `SESSION_SECRET` (oder ist ein Platzhalter), erzeugt die App einmalig ein
-  Zufallsgeheimnis unter `data/.session-secret` statt eines festen Standardwerts.
-- Admin-Login erneuert die Session-ID; Passwortversuche per Link (`?pwd=`) sind
-  begrenzt und werden zeitkonstant verglichen; Sicherheits-Header
-  (`nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Content-Security-Policy`), Cookie `secure` automatisch bei HTTPS.
-- Bilder, die nicht verarbeitet werden koennen (z.B. HEIC ohne Decoder), werden mit
-  Hinweis abgelehnt statt unbrauchbar gespeichert. Das Upload-Formular bietet kein
-  HEIC an, damit iPhones automatisch JPG senden.
-- `GET /healthz` liefert `{"status":"ok"}` (Docker-HEALTHCHECK).
-
-## Download
-
-Über **Code → Download ZIP** oder unter **Releases** auf GitHub.
-
-## Lizenz
-
-MIT-Lizenz, siehe die Datei `LICENSE` im Projekt.
+E-Mail: info@mildenberger.ms · MIT-Lizenz, siehe `LICENSE`.
 
 ---
 
-## English summary
-
-EventSnap collects guest photos at events: share a QR code, guests upload from their phones, you moderate, everyone browses the gallery. JSON-based (no SQL database), runs with `docker compose up -d --build` (port 3005).
-
-## Container-Image und Unraid
-
-Image: `ghcr.io/homelab-solutions/photo-upload-privat`, Daten unter `/app/data`, Unraid-Vorlage: `templates/photo-upload-privat.xml`.
-Erstzugang beim ersten Start: **admin / admin** (Passwortwechsel wird erzwungen; alternativ `ADMIN_PASSWORD` setzen). `BASE_URL` muss die Adresse für die Gäste sein.
-
-**Start:** Container mit Port 3005 (Weboberfläche) und dem Datenordner `/app/data` anlegen. Der Container passt die Besitzer des Datenordners an `PUID`/`PGID` an (Standard 99:100) und läuft danach als diese Benutzer-ID.
-
-**Update:** Neues Image ziehen und den Container neu anlegen (Unraid: „Update“ am Container). Die Daten im Datenordner bleiben erhalten.
-
-**Backup:** Den Datenordner `/app/data` (Unraid: `appdata/photo-upload-privat`) bei gestopptem Container kopieren. Er enthält Fotos, Videos, Events und die Admin-Konfiguration.
-
-**Restore:** Container stoppen, den gesicherten Datenordner zurückkopieren, Container starten.
-
-**Zurückrollen:** Im Feld „Repository“ statt `:latest` die letzte bekannte Version angeben, z. B. `ghcr.io/homelab-solutions/photo-upload-privat:v1.0.0`. Jede Veröffentlichung hat einen Versions-Tag `vX.Y.Z`.
-
-## Support
-
-E-Mail: info@mildenberger.ms
-
-## Zwei-Faktor-Anmeldung (2FA)
-
-Jedes Konto kann 2FA mit einer Authenticator-App (TOTP, z. B. Aegis, Google oder Microsoft Authenticator) einschalten: in den Einstellungen bzw. im Konto „2FA einrichten“, QR-Code scannen, Code bestätigen. Dabei werden einmalig acht Wiederherstellungscodes angezeigt (jeder gilt einmal, bitte notieren). Notfall (Telefon und Wiederherstellungscodes verloren): im Container `node src/werkzeuge/2fa-zuruecksetzen.js` ausführen.
+**English:** EventSnap collects guest photos at events: share a QR code, guests upload from their phones, you approve, everyone browses the gallery. No SQL database, runs with `docker compose up -d --build` on port 3005. First login `admin`/`admin`, a new password is enforced.

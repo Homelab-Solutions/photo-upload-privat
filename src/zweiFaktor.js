@@ -59,10 +59,24 @@ async function aktiviere(geheimnis, code) {
   return r.klar;
 }
 
+// Neue Wiederherstellungscodes (alte werden ungueltig); Rueckgabe: Klartext-Codes
+async function neueCodes() {
+  const { cfg, t } = await lese();
+  if (!t || !t.on) return null;
+  const r = totp.neueWiederherstellungscodes();
+  await dataStore.saveAdminConfig({ ...cfg, totp: { ...t, recovery: r.hashes } });
+  return r.klar;
+}
+
+async function restCodes() {
+  const { t } = await lese();
+  return t && t.on ? (t.recovery || []).length : 0;
+}
+
 async function ausschalten() {
   const { cfg } = await lese();
   const { totp: _weg, ...rest } = cfg;
   await dataStore.saveAdminConfig(rest);
 }
 
-module.exports = { istAktiv, pruefe, aktiviere, ausschalten, totp };
+module.exports = { istAktiv, pruefe, aktiviere, ausschalten, neueCodes, restCodes, totp };

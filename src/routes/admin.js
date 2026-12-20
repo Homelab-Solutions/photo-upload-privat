@@ -15,6 +15,7 @@ const { loginLimiter, settingsLimiter } = require('../middleware/rateLimit');
 const { streamZip } = require('../utils/zip');
 const { eventQrDataUrl, eventUrl } = require('../utils/qr');
 const backupScheduler = require('../backupScheduler');
+const basisUrl = require('../basisUrl');
 const config = require('../config');
 const { TEMPLATES } = config;
 
@@ -145,8 +146,8 @@ router.get('/', async (req, res) => {
 
 async function renderSettings(res, overrides = {}) {
   res.render('admin/settings', {
-    tfa: { on: await zf.istAktiv(), setup: null, codes: null, error: null },
-    baseUrl: config.BASE_URL,
+    tfa: { on: await zf.istAktiv(), setup: null, codes: null, error: null, rest: await zf.restCodes() },
+    baseUrl: await basisUrl.lese(),
     domainError: null,
     domainSaved: false,
     passwordError: null,
@@ -165,17 +166,15 @@ router.get('/einstellungen', (req, res) => {
 });
 
 router.post('/einstellungen/domain', settingsLimiter, csrf.verifyToken, async (req, res) => {
-  const value = (req.body.baseUrl || '').trim();
-  try {
-    const parsed = new URL(value);
-    if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('invalid protocol');
-  } catch (err) {
+  const value = basisUrl.pruefe(req.body.baseUrl);
+  if (!value) {
     return renderSettings(res, {
-      baseUrl: value,
+      baseUrl: String(req.body.baseUrl || '').slice(0, 200),
       domainError: 'Bitte eine gültige URL eingeben, z.B. https://fotos.meine-domain.de',
     });
   }
-  await dataStore.setEnvValue('BASE_URL', value);
+  await basisUrl.speichere(value);
+  audit('basis-url-geaendert', req);
   renderSettings(res, { baseUrl: value, domainSaved: true });
 });
 
@@ -255,6 +254,17 @@ router.post('/einstellungen/2fa/ausschalten', settingsLimiter, csrf.verifyToken,
   renderSettings(res);
 });
 
+router.post('/einstellungen/2fa/codes', settingsLimiter, csrf.verifyToken, async (req, res) => {
+  const ok = (await adminAuth.verifyPassword(req.body.password || '')) && (await zf.pruefe(req.body.code));
+  if (!ok) {
+    audit('2fa-codes-fehlgeschlagen', req);
+    return renderSettings(res, { tfa: { on: true, setup: null, codes: null, error: 'Passwort oder Code stimmt nicht.' } });
+  }
+  const codes = await zf.neueCodes();
+  audit('2fa-codes-neu', req);
+  renderSettings(res, { tfa: { on: true, setup: null, codes, neu: true, error: null } });
+});
+
 router.get('/events/new', (req, res) => {
   res.render('admin/event-form', {
     mode: 'create',
@@ -281,14 +291,15 @@ router.get('/events/:id', async (req, res) => {
   const event = await dataStore.getEvent(req.params.id);
   if (!event) return res.status(404).render('error', { title: 'Nicht gefunden', message: 'Event existiert nicht.' });
   const stats = await dataStore.getEventStats(event.id);
-  const qr = await eventQrDataUrl(event.id, event.password);
+  const base = await basisUrl.lese();
+  const qr = await eventQrDataUrl(base, event.id, event.password);
   res.render('admin/event-form', {
     mode: 'edit',
     event,
     templates: TEMPLATES,
     stats,
     qr,
-    guestUrl: eventUrl(event.id, event.password),
+    guestUrl: eventUrl(base, event.id, event.password),
   });
 });
 
@@ -333,7 +344,7 @@ function parseEventForm(body) {
     archived: body.archived === 'on',
     backup: {
       enabled: body.backupEnabled === 'on',
-      intervalHours: parseInt(body.backupIntervalHours, 10) || 24,
+      intervalHours: Math.min(720, Math.max(1, parseInt(body.backupIntervalHours, 10) || 24)),
     },
   };
 }

@@ -1,3 +1,5 @@
+const crypto = require('crypto');
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // router.param-Handler: Event- und Foto-IDs sind UUIDs. Alles andere (z.B. "..")
@@ -70,19 +72,32 @@ async function requireAdmin(req, res, next) {
   next();
 }
 
-function requireGuestAuth(req, res, next) {
+// Kurzer Fingerabdruck des Event-Passworts: aendert der Admin das Passwort,
+// sind bisherige Gast-Anmeldungen ungueltig.
+function passwortStand(event) {
+  return crypto.createHmac('sha256', config.SESSION_SECRET).update(String(event.password || '')).digest('hex').slice(0, 16);
+}
+
+function gastGueltig(req) {
   const { eventId } = req.params;
-  const guestSession = req.session.events && req.session.events[eventId];
-  if (!guestSession || !guestSession.authenticated) {
-    return res.redirect(`/e/${eventId}`);
+  const gs = req.session.events && req.session.events[eventId];
+  if (!gs || !gs.authenticated) return null;
+  if (req.event && gs.pwStand !== passwortStand(req.event)) {
+    delete req.session.events[eventId];
+    return null;
   }
+  return gs;
+}
+
+function requireGuestAuth(req, res, next) {
+  if (!gastGueltig(req)) return res.redirect(`/e/${req.params.eventId}`);
   next();
 }
 
 function requireGuestName(req, res, next) {
   const { eventId } = req.params;
-  const guestSession = req.session.events && req.session.events[eventId];
-  if (!guestSession || !guestSession.authenticated) {
+  const guestSession = gastGueltig(req);
+  if (!guestSession) {
     return res.redirect(`/e/${eventId}`);
   }
   if (!guestSession.guestName) {
@@ -91,4 +106,4 @@ function requireGuestName(req, res, next) {
   next();
 }
 
-module.exports = { validateId, requireAdmin, adminNetzGate, IDLE_MS, requireGuestAuth, requireGuestName };
+module.exports = { validateId, requireAdmin, adminNetzGate, IDLE_MS, requireGuestAuth, requireGuestName, passwortStand };

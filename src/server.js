@@ -1,9 +1,11 @@
 const express = require('express');
 const session = require('express-session');
+const compression = require('compression');
 const path = require('path');
 const fs = require('fs-extra');
 
 const config = require('./config');
+const { DateiSpeicher } = require('./sitzungsSpeicher');
 const adminAuth = require('./adminAuth');
 const backupScheduler = require('./backupScheduler');
 const guestRouter = require('./routes/guest');
@@ -49,6 +51,8 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use(compression());
+
 app.use(express.urlencoded({ extended: true, limit: '100kb', parameterLimit: 2000 }));
 app.use(express.json({ limit: '100kb' }));
 app.use(
@@ -64,6 +68,7 @@ app.use(
   session({
     name: 'eventsnap.sid',
     secret: config.SESSION_SECRET,
+    store: new DateiSpeicher(config.SESSIONS_DIR),
     resave: false,
     saveUninitialized: false,
     cookie: {
@@ -74,11 +79,6 @@ app.use(
     },
   })
 );
-
-app.use((req, res, next) => {
-  res.locals.BASE_URL = config.BASE_URL;
-  next();
-});
 
 app.get('/', (req, res) => res.redirect('/admin'));
 

@@ -28,9 +28,10 @@ module.exports = {
   DATA_DIR,
   EVENTS_DIR: path.join(DATA_DIR, 'events'),
   BACKUPS_DIR: path.join(DATA_DIR, 'backups'),
+  SESSIONS_DIR: path.join(DATA_DIR, 'sitzungen'),
+  BACKUPS_JE_EVENT: 5,
   AUDIT_LOG_PATH: path.join(DATA_DIR, 'audit.log'),
   ADMIN_CONFIG_PATH: path.join(DATA_DIR, 'admin-config.json'),
-  ENV_PATH: path.join(__dirname, '..', '.env'),
 
   PORT: parseInt(process.env.PORT, 10) || 3005,
   // Nur fuer den Erstzugang relevant, siehe adminAuth.js: Danach lebt das

@@ -8,7 +8,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/Homelab-Solutions/photo-upload-privat/issues</Support>
   <Project>https://github.com/Homelab-Solutions/photo-upload-privat</Project>
-  <Overview>EventSnap sammelt Fotos und Videos der Gäste einer Feier: QR-Code teilen, Gäste laden vom Telefon hoch, Galerie und Verwaltung auf dem eigenen Server.</Overview>
+  <Overview>EventSnap sammelt Fotos und Videos der Gäste einer Feier: QR-Code teilen, Gäste laden vom Telefon hoch, Galerie und Verwaltung auf dem eigenen Server. Admin mit 2FA, Designs Hell/Dunkel, Sicherung per Befehl.</Overview>
   <Category>MediaServer:Photos</Category>
   <Icon>https://raw.githubusercontent.com/homelab-solutions/photo-upload-privat/main/photo-upload-privat-icon.png</Icon>
   <WebUI>http://[IP]:[PORT:3005]/</WebUI>
