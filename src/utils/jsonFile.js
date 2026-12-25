@@ -1,5 +1,6 @@
 const fs = require('fs-extra');
 const path = require('path');
+const medien = () => require('./medien'); // erst bei Gebrauch laden (config)
 
 // Sehr einfache Pro-Datei-Warteschlange, damit parallele Schreibzugriffe
 // (z.B. mehrere Uploads gleichzeitig) sich nicht gegenseitig ueberschreiben.
@@ -26,7 +27,9 @@ const cache = new Map();
 async function readJson(filePath, defaultValue) {
   if (cache.has(filePath)) return structuredClone(cache.get(filePath));
   try {
-    const data = await fs.readJson(filePath);
+    const NICHTDA = Symbol('nicht da');
+    const data = medien().leseJson(filePath, NICHTDA);
+    if (data === NICHTDA) return defaultValue;
     cache.set(filePath, data);
     return structuredClone(data);
   } catch (err) {
@@ -37,9 +40,7 @@ async function readJson(filePath, defaultValue) {
 
 async function writeJsonAtomic(filePath, data) {
   await fs.ensureDir(path.dirname(filePath));
-  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  await fs.writeJson(tmpPath, data, { spaces: 2 });
-  await fs.move(tmpPath, filePath, { overwrite: true });
+  medien().schreibeJson(filePath, data);
   cache.set(filePath, structuredClone(data));
 }
 

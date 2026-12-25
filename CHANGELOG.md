@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0 - 2026-12-25
+- Neu: **Ruhe-Verschlüsselung** (AES-256-GCM): Fotos, Videos, Vorschaubilder und alle JSON-Daten (Events, Metadaten, Admin-Konfiguration) liegen verschlüsselt auf der Platte; Videos lassen sich weiter vor- und zurückspulen. Schlüssel unter `data/.data-key` oder per `DATA_KEY`. Bestand wird beim Start verschlüsselt. Beim Hochladen liegt die Datei kurz unverschlüsselt im Upload-Ordner, bis die Bildverarbeitung fertig ist.
+- Neu: **Alles exportieren (verschlüsselt)** (Admin → Link): Einrichtung von Entschlüsselungsschlüssel und 12 Wiederherstellungs-Wörtern, ZIP mit AES-256 mit allen Veranstaltungen, Foto-Tabellen und den Original-Fotos; 2FA-Code wenn aktiv; Fehlversuche begrenzt, Eintrag im Audit-Log.
+- Neu: dauerhafter Hinweis im Admin-Dashboard, solange die 2FA nicht eingerichtet ist.
+- Offen: Fotos liegen unverschlüsselt auf dem Datenträger.
+
 ## 1.4.0 - 2026-12-20
 
 - Sicherheit: Bilder, Downloads und Likes sind für Gäste nach Ende der Galerie-Zeit gesperrt (vorher nur die Galerieseite, direkte Links funktionierten weiter).

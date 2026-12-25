@@ -13,6 +13,7 @@ const netz = require('../netz');
 const { audit } = require('../audit');
 const { loginLimiter, settingsLimiter } = require('../middleware/rateLimit');
 const { streamZip } = require('../utils/zip');
+const { sendeMedium, ablegen } = require('../utils/medien');
 const { eventQrDataUrl, eventUrl } = require('../utils/qr');
 const backupScheduler = require('../backupScheduler');
 const basisUrl = require('../basisUrl');
@@ -28,6 +29,7 @@ router.use((req, res, next) => {
   next();
 });
 router.use(csrf.ensureToken);
+router.use(async (req, res, next) => { res.locals.tfaAn = await zf.istAktiv(); next(); });
 
 router.use((req, res, next) => {
   res.locals.templateLabel = (id) => (TEMPLATES.find((t) => t.id === id) || { label: id }).label;
@@ -400,9 +402,9 @@ router.get('/events/:id/media/:photoId/:variant(thumb|original)', async (req, re
   if (!photo) return res.status(404).end();
   const paths = dataStore.paths(req.params.id);
   if (req.params.variant === 'thumb' && photo.thumbFilename) {
-    return res.sendFile(path.join(paths.thumbsDir(photo.guestFolder), paths.safeFile(photo.thumbFilename)));
+    return sendeMedium(req, res, path.join(paths.thumbsDir(photo.guestFolder), paths.safeFile(photo.thumbFilename)));
   }
-  return res.sendFile(path.join(paths.originalDir(photo.guestFolder), paths.safeFile(photo.storedFilename)));
+  return sendeMedium(req, res, path.join(paths.originalDir(photo.guestFolder), paths.safeFile(photo.storedFilename)));
 });
 
 function uniqueArcNames(photos) {

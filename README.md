@@ -2,8 +2,7 @@
 
 Gäste-Fotos bei Feiern einsammeln: Du legst ein Event an und teilst einen QR-Code. Die Gäste laden Fotos und Videos vom Handy hoch, du gibst sie frei, alle sehen sie in einer gemeinsamen Galerie. Läuft auf dem eigenen Server, ohne SQL-Datenbank (JSON-Dateien), als Docker-Container.
 
-![Galerie](docs/screenshots/01-galerie.png)
-
+![EventSnap](docs/screenshots/titelbild-photo_upload_privat.png)
 ## Funktionen
 
 - **Events** mit QR-Code und Link samt Einmalpasswort; Zeitfenster für Upload und Galerie; Event archivieren (dann für Gäste geschlossen).

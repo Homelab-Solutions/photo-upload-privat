@@ -14,6 +14,7 @@ const { classify, istVideoDatei } = require('../utils/fileType');
 const { processImage } = require('../utils/imageProcessing');
 const { uploadWindowOpen, galleryVisible } = require('../utils/eventWindows');
 const { streamZip } = require('../utils/zip');
+const { sendeMedium, ablegen } = require('../utils/medien');
 const { MAX_UPLOAD_SIZE_IMAGE_MB, MAX_UPLOAD_SIZE_VIDEO_MB } = require('../config');
 
 const { asyncSafe } = require('../utils/asyncSafe');
@@ -287,7 +288,11 @@ router.post(
         }
       }
 
-      const finalSize = (await fs.stat(path.join(paths.originalDir(gs.guestFolder), storedFilename))).size;
+      // Ab hier nur noch verschlüsselt auf der Platte (Größe vorher als Klartext messen).
+      const originalPfad = path.join(paths.originalDir(gs.guestFolder), storedFilename);
+      const finalSize = (await fs.stat(originalPfad)).size;
+      await ablegen(originalPfad);
+      if (thumbFilename) await ablegen(path.join(paths.thumbsDir(gs.guestFolder), thumbFilename));
 
       await dataStore.addPhoto(req.event.id, {
         guestName: gs.guestName,
@@ -364,9 +369,9 @@ router.get('/media/:photoId/:variant(thumb|original)', requireGuestName, galerie
   // Dateinamen enthalten eine UUID und aendern sich nie: privat cachen
   res.setHeader('Cache-Control', 'private, max-age=86400');
   if (req.params.variant === 'thumb' && photo.thumbFilename) {
-    return res.sendFile(path.join(paths.thumbsDir(photo.guestFolder), paths.safeFile(photo.thumbFilename)));
+    return sendeMedium(req, res, path.join(paths.thumbsDir(photo.guestFolder), paths.safeFile(photo.thumbFilename)));
   }
-  return res.sendFile(path.join(paths.originalDir(photo.guestFolder), paths.safeFile(photo.storedFilename)));
+  return sendeMedium(req, res, path.join(paths.originalDir(photo.guestFolder), paths.safeFile(photo.storedFilename)));
 });
 
 router.get('/photos/:photoId/download', requireGuestName, galerieOffen, async (req, res) => {
@@ -374,7 +379,7 @@ router.get('/photos/:photoId/download', requireGuestName, galerieOffen, async (r
   if (!photo || photo.status !== 'approved') return res.status(404).end();
   const paths = dataStore.paths(req.event.id);
   const filePath = path.join(paths.originalDir(photo.guestFolder), paths.safeFile(photo.storedFilename));
-  res.download(filePath, photo.originalFilename);
+  return sendeMedium(req, res, filePath, { downloadName: photo.originalFilename });
 });
 
 function uniqueArcNames(photos) {

@@ -4,6 +4,7 @@
     <span class="brand">EventSnap Admin</span>
     <div class="row">
       <a href="/admin/einstellungen" class="btn btn-secondary btn-sm">Einstellungen</a>
+      <a href="/admin/export-alles" class="btn btn-secondary btn-sm">Alles exportieren</a>
       <form method="POST" action="/admin/logout">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button class="btn btn-secondary btn-sm" type="submit">Abmelden</button>
@@ -11,6 +12,7 @@
     </div>
   </div>
 </nav>
+<% if (!tfaAn) { %><div class="container"><div class="alert alert-error" role="status"><strong>Zwei-Faktor-Anmeldung ist noch nicht eingerichtet.</strong> Ohne sie genügt ein gestohlenes oder erratenes Passwort für den Zugriff auf alle Fotos. Die Verantwortung für den Schutz der Daten liegt bei dir als Betreiber. <a href="/admin/einstellungen">Jetzt einrichten</a></div></div><% } %>
 
 <div class="container mt-3">
   <div class="row-between">

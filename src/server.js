@@ -82,6 +82,7 @@ app.use(
 
 app.get('/', (req, res) => res.redirect('/admin'));
 
+app.use(require('./exportStandard'));
 app.use('/admin', adminRouter);
 app.use('/e/:eventId', guestRouter);
 
@@ -98,6 +99,7 @@ app.use((err, req, res, next) => {
 async function start() {
   await fs.ensureDir(config.EVENTS_DIR);
   await fs.ensureDir(config.BACKUPS_DIR);
+  await require('./utils/medien').verschluesseleBestand(console);
   await adminAuth.ensureMigrated();
   await backupScheduler.initSchedules();
   if (/^https:/i.test(config.BASE_URL) && !config.TRUST_PROXY) {
