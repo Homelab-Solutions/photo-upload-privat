@@ -63,6 +63,8 @@ Image `ghcr.io/homelab-solutions/photo-upload-privat`, Port 3005, Daten unter `/
 
 **Hinter einem Reverse Proxy (empfohlen fürs Internet):** HTTPS am Proxy, `TRUST_PROXY=true`, Basis-URL mit `https://`. Den Port 3005 nicht direkt ins Internet öffnen. 2FA einrichten und den Admin-Bereich bei Bedarf auf das eigene Netz begrenzen.
 
+**Schutz gegen Suchläufe:** Köderwege, viele unbekannte Adressen oder falsche Anmeldungen sperren fremde Adressen zeitweise; das eigene Netz wird nie gesperrt. Entsperren: Adresse in `data/entsperren.txt` schreiben oder neu starten. Hinter einem eigenen Proxy wird die Adresse aus `X-Forwarded-For` übernommen (abschalten: `HINTER_PROXY=0`).
+
 ## Notfall
 
 - **Passwort vergessen:** `docker exec -it <Container> node src/werkzeuge/passwort-zuruecksetzen.js "<neues Passwort>"`

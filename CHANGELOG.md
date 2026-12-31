@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0 - 2026-12-30
+
+- Neu: **Schutz gegen Suchläufe und Angriffe.** Aufrufe typischer Köderwege (`/.env`, `/wp-login.php` …), viele unbekannte Adressen oder viele falsche Anmeldungen bzw. Gast-Passwörter sperren die fremde Adresse zeitweise. Geräte im eigenen Netz werden nie gesperrt. Entsperren: Adresse in `entsperren.txt` im Datenordner schreiben oder neu starten. Die Grenzen sind für Feiern mit vielen Gästen hinter einem WLAN großzügig gewählt.
+- Neu: Zeitlimits gegen hängende Verbindungen; Uploads dürfen jetzt länger als 5 Minuten dauern (bis 2 Stunden).
+
 ## 1.5.0 - 2026-12-25
 - Neu: **Ruhe-Verschlüsselung** (AES-256-GCM): Fotos, Videos, Vorschaubilder und alle JSON-Daten (Events, Metadaten, Admin-Konfiguration) liegen verschlüsselt auf der Platte; Videos lassen sich weiter vor- und zurückspulen. Schlüssel unter `data/.data-key` oder per `DATA_KEY`. Bestand wird beim Start verschlüsselt. Beim Hochladen liegt die Datei kurz unverschlüsselt im Upload-Ordner, bis die Bildverarbeitung fertig ist.
 - Neu: **Alles exportieren (verschlüsselt)** (Admin → Link): Einrichtung von Entschlüsselungsschlüssel und 12 Wiederherstellungs-Wörtern, ZIP mit AES-256 mit allen Veranstaltungen, Foto-Tabellen und den Original-Fotos; 2FA-Code wenn aktiv; Fehlversuche begrenzt, Eintrag im Audit-Log.

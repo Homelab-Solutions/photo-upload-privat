@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs-extra');
 
 const config = require('./config');
+const { erzeugeSchutz, haerteServer } = require('./schutz.cjs');
 const { DateiSpeicher } = require('./sitzungsSpeicher');
 const adminAuth = require('./adminAuth');
 const backupScheduler = require('./backupScheduler');
@@ -21,6 +22,18 @@ app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
 app.disable('x-powered-by');
+
+// Schutz gegen Suchläufe und Rateversuche (src/schutz.cjs), vor allen Routen. Interne Adressen werden nie gesperrt.
+// Auf einer Feier teilen sich viele Gäste eine Adresse (ein WLAN): deshalb großzügige Grenzen.
+app.locals.schutz = erzeugeSchutz({
+  hinterProxy: process.env.HINTER_PROXY !== '0',
+  maxJeMinute: 6000,
+  maxAbgewiesen: 30,
+  maxUnbekannt: 40,
+  entsperrDatei: path.join(config.DATA_DIR, 'entsperren.txt'),
+  melde: async (liste) => { for (const e of liste) console.log(`[schutz] ${e.grund}: ${e.adresse}${e.bis ? ` gesperrt bis ${e.bis}` : ''}`); },
+});
+app.use(app.locals.schutz.middleware);
 
 // Health-Check (ohne Sitzung, fuer Docker/Reverse Proxy)
 app.get('/healthz', (req, res) => res.json({ status: 'ok' }));
@@ -112,6 +125,8 @@ async function start() {
   const server = app.listen(config.PORT, '0.0.0.0', () => {
     console.log(`EventSnap läuft auf http://0.0.0.0:${config.PORT}`);
   });
+  // Großzügig: viele Fotos und Videos vom Handy über langsames Netz dauern länger als Nodes Standard von 5 Minuten.
+  haerteServer(server, { requestMs: 2 * 60 * 60 * 1000 });
   const shutdown = (signal) => {
     console.log(`${signal} empfangen, fahre herunter ...`);
     server.close(() => process.exit(0));

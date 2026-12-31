@@ -74,6 +74,7 @@ router.post('/login', loginLimiter, csrf.verifyToken, async (req, res) => {
   const ergebnis = await adminAuth.verifyLogin(req.body.username, req.body.password);
   if (!ergebnis.ok) {
     audit('anmeldung-fehlgeschlagen', req);
+    req.app.locals.schutz.vermerke(req.schutzQuelle, 'abgewiesen');
     return res.status(401).render('admin/login', { error: 'Benutzername oder Passwort stimmt nicht.', erstzugang: await adminAuth.erstzugangAnzeigen() });
   }
   if (!ergebnis.mustChange && (await zf.istAktiv())) {
@@ -99,6 +100,7 @@ router.post('/login/2fa', loginLimiter, csrf.verifyToken, async (req, res) => {
   if (!(await zf.pruefe(req.body.code))) {
     p.versuche += 1;
     audit('2fa-fehlgeschlagen', req);
+    req.app.locals.schutz.vermerke(req.schutzQuelle, 'abgewiesen');
     return res.status(401).render('admin/login-2fa', { error: 'Der Code stimmt nicht.' });
   }
   return meldeAn(req, res);

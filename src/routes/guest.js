@@ -113,6 +113,7 @@ router.get('/', async (req, res) => {
       return res.redirect(`/e/${req.event.id}`);
     }
     guestPwdLimiter.hit(req);
+    req.app.locals.schutz.vermerke(req.schutzQuelle, 'abgewiesen');
     return res.render('guest/login', { error: 'Falsches Passwort.', prefillPwd: '' });
   }
 
@@ -134,6 +135,7 @@ router.post('/login', loginLimiter, csrf.verifyToken, (req, res) => {
     gs.pwStand = passwortStand(req.event);
     return res.redirect(`/e/${req.event.id}`);
   }
+  req.app.locals.schutz.vermerke(req.schutzQuelle, 'abgewiesen');
   return res.render('guest/login', { error: 'Falsches Passwort.', prefillPwd: '' });
 });
 
